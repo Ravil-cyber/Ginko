@@ -13,7 +13,7 @@ Ginko lets you turn HTML, CSS, and JavaScript into home screen widgets. Since a 
 <br>
 
 > [!TIP]
-> Don't feel like building widgets on your phone? AI is pretty useful for this. Give it the [template format](docs/WIDGET-FORMAT.md) and paste the result into the editor.
+> Don't feel like building widgets? AI is pretty useful for this. Give it the [template format](docs/WIDGET-FORMAT.md) and paste the result into the editor.
 
 <br>
 
