@@ -2,9 +2,7 @@
 
 # Ginko
 
-Ginko lets you turn HTML, CSS, and JavaScript into home screen widgets. Since a widget is basically just a small website, you can build pretty much anything with it. A few examples come included, among them one for smart homes.
-
-It's completely free and open source.
+Ginko lets you turn HTML, CSS, and JavaScript into home screen widgets. Since a widget is basically just a small website, you can build pretty much anything with it. A few examples come included, among them one for smart homes. It's completely free and open source.
 
 <p><a href="https://github.com/hazymorning/Ginko/releases/latest"><img src="docs/images/download.svg" width="263" alt="Download for Android"></a></p>
 
