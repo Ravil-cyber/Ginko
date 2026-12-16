@@ -2,7 +2,7 @@
 
 # Ginko
 
-Ginko lets you turn HTML, CSS, and JavaScript into widgets on your home screen. You can build pretty much anything with it, from a custom clock to a Home Assistant panel for your rooms, lights, and actions. A few examples are already included so you don't have to start from scratch.
+Ginko lets you turn HTML, CSS, and JavaScript into home screen widgets. Since a widget is basically just a small website, you can build pretty much anything with it. A few examples come included, among them one for smart homes.
 
 It's completely free and open source.
 
@@ -15,7 +15,7 @@ It's completely free and open source.
 <br>
 
 > [!TIP]
-> Don't feel like building widgets on your phone? AI is pretty useful for this, since a widget is basically just a small website. Give it the [template format](docs/WIDGET-FORMAT.md) and paste the result into the editor.
+> Don't feel like building widgets on your phone? AI is pretty useful for this. Give it the [template format](docs/WIDGET-FORMAT.md) and paste the result into the editor.
 
 <br>
 
