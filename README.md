@@ -8,9 +8,7 @@ Ginko lets you turn HTML, CSS, and JavaScript into live widgets on your home scr
 
 <br>
 
-<p><img width="800" alt="The top of a home screen with two widgets: a greeting with the date, notes and calendar, and the weather for the coming hours" src="docs/images/home-screen.webp"></p>
-
-<p><img width="800" alt="The top of a tablet home screen with a cat as wallpaper and five widgets: the weather for the week, the audiobook playing in the bedroom, the meal plan for the week, a speaker in the bathroom, and a button to run a bath" src="docs/images/tablet.webp"></p>
+<p><img width="100%" alt="Three home screens side by side: a phone with the date, notes, calendar and weather, a tablet with the weather for the week, an audiobook, a meal plan and a speaker, and a phone with Home Assistant room temperatures and buttons" src="docs/images/home-screens.webp"></p>
 
 <br>
 
@@ -39,7 +37,7 @@ Ginko lets you turn HTML, CSS, and JavaScript into live widgets on your home scr
 
 <br>
 
-The two widgets in the first picture:
+The date and weather widgets in the picture:
 
 <details>
 <summary>Date, notes and calendar</summary>
