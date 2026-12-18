@@ -256,7 +256,7 @@ body {
 {%- set contacts = states.binary_sensor | selectattr('attributes.device_class', 'in', ['door', 'window', 'garage_door', 'opening'])
     | rejectattr('state', 'in', gone) | list -%}
 {%- set players = states.media_player | rejectattr('state', 'in', gone + ['off', 'standby']) | list -%}
-{"time": {{ now().isoformat() | tojson }},
+{"time": {{ now().replace(second=0, microsecond=0).isoformat() | tojson }},
  "home": {{ state_attr('zone.home', 'friendly_name') | tojson }},
  "rooms": [{% for a in areas() %}{{ {'id': a, 'name': area_name(a)} | tojson }}{{ ',' if not loop.last }}{% endfor %}],
  "assigned": [{% for id in entities %}{{ pack(id) }}{{ ',' if not loop.last }}{% endfor %}],
@@ -433,7 +433,7 @@ function model(ha) {
   const kinds = new Set(contacts.map((contact) => (/door/.test(contact.kind) ? 'door' : contact.kind === 'window' ? 'window' : 'other')));
   const singles = lamps.filter((light) => !light.group);
   const notices = [];
-  if (now - new Date(ha.time) > 2 * 60 * 1000) {
+  if (now - new Date(ha.time) > 3 * 60 * 1000) {
     notices.push({ icon: 'link_off', label: 'Home Assistant', shortLabel: T.status, value: T.unreachable, short: T.offline, stale: true });
   }
   for (const alert of (ha.alerts || []).filter(Boolean)) notices.push(alertNotice(alert));

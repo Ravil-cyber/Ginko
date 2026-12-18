@@ -1,7 +1,13 @@
 package io.github.hazymorning.ginko.ha
 
 import android.util.LruCache
+import java.io.IOException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 
 sealed interface HaImage {
     data class Image(val mimeType: String, val bytes: ByteArray) : HaImage
@@ -13,6 +19,9 @@ sealed interface HaImage {
 class HaImages(private val client: HaClient, private val connection: () -> HaConnection?) {
     private val recent = ConcurrentHashMap<String, Pair<Long, HaImage.Image>>()
 
+    /** At most one per image. It keeps running when its page stops waiting; pages that ask meanwhile join it. */
+    private val downloads = ConcurrentHashMap<String, CompletableFuture<HaImage>>()
+
     @Volatile
     private var pausedUntil = 0L
 
@@ -21,30 +30,48 @@ class HaImages(private val client: HaClient, private val connection: () -> HaCon
             override fun sizeOf(key: String, value: HaImage.Image): Int = value.bytes.size
         }
 
-    fun fetch(pathAndQuery: String): HaImage {
+    /** Waits at most [timeoutMillis]; a late image of up to [MAX_CACHED_BYTES] is kept for the next page. */
+    fun fetch(pathAndQuery: String, timeoutMillis: Long): HaImage {
         val connection =
             connection() ?: return HaImage.Unavailable(SERVICE_UNAVAILABLE, "Home Assistant not configured")
         val now = System.currentTimeMillis()
         recent.entries.removeAll { now - it.value.first > CACHE_MILLIS }
+        // Before recent: a download stores its image there before it leaves downloads.
+        val running = downloads[pathAndQuery]
         recent[pathAndQuery]?.let { (_, image) -> return image }
         val image =
             if (now < pausedUntil) {
                 HaImage.Unavailable(BAD_GATEWAY, "Home Assistant unavailable")
             } else {
-                download(connection, pathAndQuery)
+                val download = running ?: downloads.computeIfAbsent(pathAndQuery) { start(connection, it) }
+                try {
+                    download.get(timeoutMillis, TimeUnit.MILLISECONDS)
+                } catch (_: TimeoutException) {
+                    HaImage.Unavailable(GATEWAY_TIMEOUT, "Home Assistant too slow")
+                }
             }
         return when (image) {
-            is HaImage.Image -> {
-                if (image.bytes.size <= MAX_CACHED_BYTES) {
-                    recent[pathAndQuery] = now to image
-                    lastGood.put(pathAndQuery, image)
-                }
-                image
-            }
-
+            is HaImage.Image -> image
             is HaImage.Unavailable -> lastGood.get(pathAndQuery) ?: image
         }
     }
+
+    private fun start(connection: HaConnection, pathAndQuery: String): CompletableFuture<HaImage> =
+        CompletableFuture.supplyAsync(
+            {
+                try {
+                    download(connection, pathAndQuery).also { image ->
+                        if (image is HaImage.Image && image.bytes.size <= MAX_CACHED_BYTES) {
+                            recent[pathAndQuery] = System.currentTimeMillis() to image
+                            lastGood.put(pathAndQuery, image)
+                        }
+                    }
+                } finally {
+                    downloads.remove(pathAndQuery)
+                }
+            },
+            Dispatchers.IO.asExecutor(),
+        )
 
     private fun download(connection: HaConnection, pathAndQuery: String): HaImage =
         when (val fetched = client.fetchBlocking(connection, pathAndQuery)) {
@@ -62,7 +89,13 @@ class HaImages(private val client: HaClient, private val connection: () -> HaCon
 
                         type?.type != "image" -> HaImage.Unavailable(UNSUPPORTED_MEDIA_TYPE, "Not an image")
 
-                        else -> HaImage.Image("${type.type}/${type.subtype}", response.body.bytes())
+                        else ->
+                            try {
+                                HaImage.Image("${type.type}/${type.subtype}", response.body.bytes())
+                            } catch (_: IOException) {
+                                // Rethrown in WebView's request callback, it would end the app.
+                                HaImage.Unavailable(BAD_GATEWAY, "Home Assistant unavailable")
+                            }
                     }
                 }
             }
@@ -71,6 +104,7 @@ class HaImages(private val client: HaClient, private val connection: () -> HaCon
     private companion object {
         const val BAD_GATEWAY = 502
         const val SERVICE_UNAVAILABLE = 503
+        const val GATEWAY_TIMEOUT = 504
         const val UNSUPPORTED_MEDIA_TYPE = 415
 
         /** Spans one update's sizes and themes but keeps camera images fresh. */

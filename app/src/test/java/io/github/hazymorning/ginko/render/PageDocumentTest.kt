@@ -64,6 +64,13 @@ class PageDocumentTest {
     }
 
     @Test
+    fun `a doctype counts as leading only after nothing but comments`() {
+        assertThat(compose("<!-- a --> <!-- b -->\n<!doctype html><p>x</p>"))
+            .startsWith("<!-- a --> <!-- b -->\n<!doctype html>")
+        assertThat(compose("<!-- a --> x --><!doctype html><p>x</p>")).startsWith("<!DOCTYPE html>")
+    }
+
+    @Test
     fun `the viewport is measured before any template script runs`() {
         val document = compose("<!DOCTYPE html><html><head><script>layout(innerWidth)</script></head></html>")
         val measured = document.indexOf("const viewport = { width: innerWidth, height: innerHeight };")

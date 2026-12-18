@@ -11,17 +11,23 @@ object CodeTokens {
     private val tagName = Regex("""^</?[A-Za-z][\w:-]*""")
     private val attributeName = Regex("""\s([A-Za-z_:@][\w:.\-]*)""")
     private val quoted = Regex(""""[^"]*"?|'[^']*'?""")
-    private val cssComment = Regex("""/\*[\s\S]*?(?:\*/|$)""")
-    private val cssProperty = Regex("""(--)?[A-Za-z-]+(?=\s*:[^:])""")
-    private val number = Regex("""(?<![\w-])-?\d+(\.\d+)?(px|dp|em|rem|%|s|ms|vw|vh|deg|fr)?\b""")
-    private val jsComment = Regex("""//[^\n]*|/\*[\s\S]*?(?:\*/|$)""")
-
-    // Possessive: greedy groups overflow the JVM stack on long strings.
-    private val jsString = Regex(""""(?:\\.|[^"\\\n])*+"?|'(?:\\.|[^'\\\n])*+'?|`(?:\\.|[^`\\])*+`?""")
-    private val jsKeyword =
-        Regex(
-            """\b(const|let|var|function|return|if|else|for|while|of|in|new|await|async|true|false|null|""" +
+    private const val NUMBER = """(?<![\w-])-?\d+(?:\.\d+)?(?:px|dp|em|rem|%|s|ms|vw|vh|deg|fr)?\b"""
+    private val css =
+        Language(
+            TokenKind.COMMENT to """/\*[\s\S]*?(?:\*/|$)""",
+            TokenKind.STRING to quoted.pattern,
+            TokenKind.PROPERTY to """(?:--)?[A-Za-z-]+(?=\s*:[^:])""",
+            TokenKind.NUMBER to NUMBER,
+        )
+    private val js =
+        Language(
+            TokenKind.COMMENT to """//[^\n]*|/\*[\s\S]*?(?:\*/|$)""",
+            // Possessive: greedy groups overflow the JVM stack on long strings.
+            TokenKind.STRING to """"(?:\\.|[^"\\\n])*+"?|'(?:\\.|[^'\\\n])*+'?|`(?:\\.|[^`\\])*+`?""",
+            TokenKind.KEYWORD to
+                """\b(?:const|let|var|function|return|if|else|for|while|of|in|new|await|async|true|false|null|""" +
                 """undefined|this|class|try|catch|throw|typeof|document|window|widget)\b""",
+            TokenKind.NUMBER to NUMBER,
         )
     private val jinja = Regex("""\{\{[\s\S]*?(?:\}\}|$)|\{%[\s\S]*?(?:%\}|$)|\{#[\s\S]*?(?:#\}|$)""")
 
@@ -33,7 +39,7 @@ object CodeTokens {
             val body = bodyStart until bodyStart + block.groupValues[3].length
             html(text, htmlStart, bodyStart, tokens)
             val style = block.groupValues[2].equals("style", ignoreCase = true)
-            if (style) css(text, body, tokens) else js(text, body, tokens)
+            code(if (style) css else js, text, body, tokens)
             htmlStart = body.last + 1
         }
         html(text, htmlStart, text.length, tokens)
@@ -92,26 +98,18 @@ object CodeTokens {
         }
     }
 
-    private fun css(text: CharSequence, body: IntRange, tokens: MutableList<Token>) {
+    /** One pass, so the token that starts first wins, as in the language: a comment marker in a string is text. */
+    private fun code(language: Language, text: CharSequence, body: IntRange, tokens: MutableList<Token>) {
         if (body.isEmpty()) return
         val region = text.subSequence(body.first, body.last + 1)
-        add(tokens, TokenKind.PROPERTY, cssProperty, region, body.first)
-        add(tokens, TokenKind.NUMBER, number, region, body.first)
-        add(tokens, TokenKind.STRING, quoted, region, body.first)
-        add(tokens, TokenKind.COMMENT, cssComment, region, body.first)
+        for (match in language.pattern.findAll(region)) {
+            val kind = language.kinds.first { match.groups[it.name] != null }
+            tokens += Token(kind, body.first + match.range.first, body.first + match.range.last + 1)
+        }
     }
 
-    private fun js(text: CharSequence, body: IntRange, tokens: MutableList<Token>) {
-        if (body.isEmpty()) return
-        val region = text.subSequence(body.first, body.last + 1)
-        add(tokens, TokenKind.KEYWORD, jsKeyword, region, body.first)
-        add(tokens, TokenKind.NUMBER, number, region, body.first)
-        add(tokens, TokenKind.STRING, jsString, region, body.first)
-        add(tokens, TokenKind.COMMENT, jsComment, region, body.first)
-    }
-
-    /** Order matters: later tokens are drawn over earlier ones. */
-    private fun add(tokens: MutableList<Token>, kind: TokenKind, pattern: Regex, region: CharSequence, offset: Int) {
-        pattern.findAll(region).forEach { tokens += Token(kind, offset + it.range.first, offset + it.range.last + 1) }
+    private class Language(vararg parts: Pair<TokenKind, String>) {
+        val kinds = parts.map { it.first }
+        val pattern = Regex(parts.joinToString("|") { (kind, part) -> "(?<${kind.name}>$part)" })
     }
 }

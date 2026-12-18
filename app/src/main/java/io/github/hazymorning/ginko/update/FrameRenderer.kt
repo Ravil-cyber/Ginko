@@ -7,6 +7,7 @@ import io.github.hazymorning.ginko.R
 import io.github.hazymorning.ginko.ha.HaDocument
 import io.github.hazymorning.ginko.render.PageMessage
 import io.github.hazymorning.ginko.render.PixelMapping
+import io.github.hazymorning.ginko.render.RenderError
 import io.github.hazymorning.ginko.render.RenderErrorText
 import io.github.hazymorning.ginko.render.RenderPermissions
 import io.github.hazymorning.ginko.render.RenderRequest
@@ -86,9 +87,17 @@ class FrameRenderer(private val context: Context, private val renderer: WidgetRe
 
     private fun errorMessage(failure: RenderResult.Failure): String {
         val error = RenderErrorText.of(context, failure.error)
-        val firstScriptError = failure.messages.firstOrNull { it.level == PageMessage.Level.ERROR } ?: return error
-        return error + "\n" +
-            context.getString(R.string.render_error_script, firstScriptError.text, firstScriptError.line)
+        // Page errors can only explain a page that never got ready.
+        if (failure.error !is RenderError.Timeout) return error
+        val pageError = failure.messages.firstOrNull { it.level == PageMessage.Level.ERROR } ?: return error
+        // Failed requests have no line.
+        val detail =
+            if (pageError.line > 0) {
+                context.getString(R.string.render_error_script, pageError.text, pageError.line)
+            } else {
+                pageError.text
+            }
+        return error + "\n" + detail
     }
 
     private fun screenBudget(): Long {

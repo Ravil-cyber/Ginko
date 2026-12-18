@@ -77,7 +77,7 @@ class TemplatePermissionsTest {
     }
 
     @Test
-    fun `optional Home Assistant never blocks a template and needs the permission to be used`() {
+    fun `Home Assistant is used only with the permission, and only required Home Assistant blocks a template`() {
         val optionalSource = """<meta name="widget-home-assistant" content="optional"><template>{{ 1 }}</template>"""
         val optional = TemplateFeatures.of(optionalSource)
         val required = TemplateFeatures.of("<p>{{ 1 }}</p>")
@@ -87,7 +87,8 @@ class TemplatePermissionsTest {
         assertThat(TemplatePermissions.lacksDataPermission(required, none)).isTrue()
         assertThat(TemplatePermissions.rendersWithHomeAssistant(optional, none)).isFalse()
         assertThat(TemplatePermissions.rendersWithHomeAssistant(optional, granted)).isTrue()
-        assertThat(TemplatePermissions.rendersWithHomeAssistant(required, none)).isTrue()
+        assertThat(TemplatePermissions.rendersWithHomeAssistant(required, none)).isFalse()
+        assertThat(TemplatePermissions.rendersWithHomeAssistant(required, granted)).isTrue()
         assertThat(TemplatePermissions.rendersWithHomeAssistant(TemplateFeatures.of("<p>x</p>"), granted)).isFalse()
         assertThat(TemplatePermissions.requestedBy(optionalSource)).containsExactly(TemplatePermissions.HOME_ASSISTANT)
         val withWeather =

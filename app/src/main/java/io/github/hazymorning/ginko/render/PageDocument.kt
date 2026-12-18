@@ -12,8 +12,9 @@ import kotlinx.serialization.json.put
 object PageDocument {
     const val BRIDGE_NAME = "ginkoBridge"
 
+    // Atomic: a comment ends at its first "-->"; backtracking into the comments takes exponential time in ICU.
     private val leadingDoctype =
-        Regex("""\A\s*(?:<!--[\s\S]*?-->\s*)*<!doctype\s[^>]*>""", RegexOption.IGNORE_CASE)
+        Regex("""\A(?>\s*(?:<!--[\s\S]*?-->\s*)*)<!doctype\s[^>]*>""", RegexOption.IGNORE_CASE)
 
     fun compose(
         template: String,

@@ -48,6 +48,8 @@ sealed interface RenderResult {
 sealed interface RenderError {
     data class Timeout(val seconds: Long) : RenderError
 
+    data object NotDrawn : RenderError
+
     data object CaptureFailed : RenderError
 
     data object RendererCrashed : RenderError

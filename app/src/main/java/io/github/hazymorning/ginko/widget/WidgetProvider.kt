@@ -8,6 +8,7 @@ import android.content.Context
 import android.os.Bundle
 import io.github.hazymorning.ginko.graph
 import io.github.hazymorning.ginko.update.RenderWorker
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -45,10 +46,7 @@ class WidgetProvider : AppWidgetProvider() {
     override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
         val graph = context.graph
         launchAsync(graph.scope) {
-            oldWidgetIds.zip(newWidgetIds).forEach { (old, new) ->
-                graph.widgets.record(old)?.let { graph.widgets.bind(new, it.templateId, it.periodic) }
-            }
-            graph.widgets.remove(oldWidgetIds.toList())
+            graph.widgets.restore(oldWidgetIds, newWidgetIds)
             RenderWorker.enqueue(context, newWidgetIds, force = true)
         }
     }
@@ -59,6 +57,8 @@ fun BroadcastReceiver.launchAsync(scope: CoroutineScope, block: suspend () -> Un
     scope.launch {
         try {
             block()
+        } catch (_: IOException) {
+            // A full disk must not end the process.
         } finally {
             pending.finish()
         }

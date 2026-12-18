@@ -55,4 +55,12 @@ class SampleDataTest {
         assertThat(noPlace.data.weather.jsonObject.getValue("hourly").jsonArray).hasSize(24)
         assertThat(noPlace.data.events).isEqualTo(JsonNull)
     }
+
+    @Test
+    fun `the sample stays the same within a minute, so previews stay cached`() {
+        val weather = TemplateFeatures.of("widget.weather")
+        val early = samples.fillIn(weather, WidgetData(), now.withSecond(10))
+        val late = samples.fillIn(weather, WidgetData(), now.withSecond(50))
+        assertThat(late.data.version).isEqualTo(early.data.version)
+    }
 }

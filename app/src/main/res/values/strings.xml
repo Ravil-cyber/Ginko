@@ -40,9 +40,10 @@
 
     <!-- Render errors -->
     <string name="render_error_timeout">Timed out: the template didn’t finish within %1$d s.</string>
-    <string name="render_error_capture">Couldn’t capture the template’s image.</string>
+    <string name="render_error_draw">The template loaded but wasn’t drawn in time.</string>
+    <string name="render_error_capture">The template was drawn, but its image didn’t arrive in time.</string>
     <string name="render_error_crashed">The WebView process stopped unexpectedly.</string>
-    <string name="render_error_webview">No usable WebView available (%1$s).</string>
+    <string name="render_error_webview">No usable WebView available (%1$s). Update or turn on “Android System WebView”.</string>
     <string name="render_error_script">JavaScript error: %1$s (line %2$d)</string>
     <string name="render_error_too_large">The widget image is larger than the system allows for widgets.</string>
 

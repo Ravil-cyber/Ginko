@@ -157,7 +157,7 @@ class LiveUpdateService : Service() {
                 val end =
                     graph.homeAssistant.live.follow(templates) { template ->
                         graph.homeAssistant.changed(template)
-                        requests.launch { graph.updater.update(widgetsShowing(template), force = false) }
+                        requests.launch { graph.updater.homeAssistantChanged(widgetsShowing(template)) }
                     }
                 homeAssistantRejected = end == HaLiveTemplates.End.UNAUTHORIZED
             }

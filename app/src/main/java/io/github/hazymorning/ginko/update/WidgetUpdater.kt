@@ -30,6 +30,7 @@ import io.github.hazymorning.ginko.widget.WidgetProvider
 import io.github.hazymorning.ginko.widget.WidgetSizes
 import io.github.hazymorning.ginko.widget.WidgetStore
 import io.github.hazymorning.ginko.widget.WidgetViews
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,12 +62,11 @@ class WidgetUpdater(
             ->
             withContext(Dispatchers.Default) {
                 try {
-                    updateNow(widgetId, force)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (unexpected: RuntimeException) {
-                    // An app bug: show it rather than hang the widget or end the process.
-                    showFault(widgetId, unexpected)
+                    updateOrShowFault(widgetId, force)
+                } catch (_: IOException) {
+                    // A full disk must not end the process. The screen may no longer match what is stored.
+                    shown.remove(widgetId)
+                    unsaved += widgetId
                 }
             }
         }
@@ -75,9 +75,12 @@ class WidgetUpdater(
 
     private class Shown(val hash: String, val storedKey: String, val storedAt: Long, val storedHashCurrent: Boolean)
 
+    /** Widgets whose stored hash a failed write may have left stale. */
+    private val unsaved: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
     private val failures = ConcurrentHashMap<Int, Failure>()
 
-    private class Failure(val kind: String, val at: Long, val count: Int)
+    private class Failure(val kind: String, val at: Long, val count: Int, val homeAssistant: Boolean)
 
     fun placedWidgetIds(): List<Int> = WidgetProvider.placedWidgetIds(context)
 
@@ -87,6 +90,21 @@ class WidgetUpdater(
                 .filterNot { tick && backingOff(it) }
                 .forEach { widgetId -> launch { throttle.request(widgetId, force, urgent) } }
         }
+
+    /** New states can end any error, but a page that just failed waits a minute instead of failing with every one. */
+    suspend fun homeAssistantChanged(widgetIds: Collection<Int>) =
+        update(widgetIds.filterNot(::pageFailedRecently), force = false)
+
+    private suspend fun updateOrShowFault(widgetId: Int, force: Boolean) {
+        try {
+            updateNow(widgetId, force)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (unexpected: RuntimeException) {
+            // An app bug: show it rather than hang the widget or end the process.
+            showFault(widgetId, unexpected)
+        }
+    }
 
     private suspend fun updateNow(widgetId: Int, force: Boolean) {
         templatesPrepared.await()
@@ -140,7 +158,7 @@ class WidgetUpdater(
                 homeAssistant = document.homeAssistant,
                 grid = gridOf(features, sizes),
             )
-        val previous = shown[widgetId]?.hash ?: record.renderedHash
+        val previous = shown[widgetId]?.hash ?: record.renderedHash.takeUnless { widgetId in unsaved }
         if (!force && inputs.hash == previous) return
         when (val rendered = frameRenderer.render(document, sizes, features, night, bothThemes, permissions, data)) {
             is FrameRenderer.Result.Rendered -> {
@@ -201,8 +219,14 @@ class WidgetUpdater(
     private suspend fun showMessage(widgetId: Int, text: String, tap: PendingIntent) {
         failures.remove(widgetId)
         shown.remove(widgetId)
-        widgets.invalidate(widgetId)
         push(widgetId, views.message(text, tap))
+        // Last: on a full disk the write fails, and the message must show all the same.
+        widgets.invalidate(widgetId)
+    }
+
+    private fun pageFailedRecently(widgetId: Int): Boolean {
+        val failure = failures[widgetId] ?: return false
+        return !failure.homeAssistant && SystemClock.elapsedRealtime() - failure.at < BACKOFF_START_MILLIS
     }
 
     private fun backingOff(widgetId: Int): Boolean {
@@ -254,23 +278,27 @@ class WidgetUpdater(
     ) {
         val last = failures[widgetId]
         val repeated = last?.kind == kind
-        failures[widgetId] = Failure(kind, SystemClock.elapsedRealtime(), if (repeated) last.count + 1 else 1)
-        if (shown.remove(widgetId) != null || !repeated) widgets.invalidate(widgetId)
-        if (repeated) return
-        val tap =
-            intents.forAppScreen(
-                widgetId,
-                "error",
-                WidgetErrorActivity.intent(context, widgetId, info.id, message, homeAssistant),
-            )
-        val frames = snapshots.load(widgetId)
-        val content =
-            if (frames == null) {
-                views.message(context.getString(R.string.widget_error_tap), tap)
-            } else {
-                views.content(widgetId, frames, errorTap = tap, tapContext(info))
-            }
-        push(widgetId, content)
+        val count = if (repeated) last.count + 1 else 1
+        failures[widgetId] = Failure(kind, SystemClock.elapsedRealtime(), count, homeAssistant)
+        shown.remove(widgetId)
+        if (!repeated) {
+            val tap =
+                intents.forAppScreen(
+                    widgetId,
+                    "error",
+                    WidgetErrorActivity.intent(context, widgetId, info.id, message, homeAssistant),
+                )
+            val frames = snapshots.load(widgetId)
+            val content =
+                if (frames == null) {
+                    views.message(context.getString(R.string.widget_error_tap), tap)
+                } else {
+                    views.content(widgetId, frames, errorTap = tap, tapContext(info))
+                }
+            push(widgetId, content)
+        }
+        // Last: on a full disk the write fails, and the error must show all the same. A repeat tries the write again.
+        if (!repeated || widgetId in unsaved) widgets.invalidate(widgetId)
     }
 
     /** Not from a flow, which may not have loaded yet after process start. */

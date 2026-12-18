@@ -65,9 +65,8 @@ class HaSocket private constructor(
         false
     }
 
-    fun close() {
-        socket.close(NORMAL_CLOSURE, null)
-    }
+    /** Callers have their answers; a graceful close would wait up to a minute for a server that may be gone. */
+    fun close() = socket.cancel()
 
     private suspend fun send(
         type: String,

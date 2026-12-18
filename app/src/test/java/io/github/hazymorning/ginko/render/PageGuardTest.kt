@@ -1,6 +1,7 @@
 package io.github.hazymorning.ginko.render
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import org.junit.Test
 
@@ -42,11 +43,28 @@ class PageGuardTest {
     }
 
     @Test
-    fun `frames become elements without a window, an iframe's content staying text`() {
+    fun `a tag that runs into the next one could hide a hint or speculation rules, so it counts as having them`() {
+        assertThat(PageGuard.markup("<link <x rel=preconnect href=//x>")).startsWith("<meta ")
+        assertThat(PageGuard.markup("""<link href="<" rel=preconnect>""")).startsWith("<meta ")
+        assertThat(PageGuard.markup("<script/a=<x type=speculationrules>")).startsWith("<script type=\"text/plain\"")
+    }
+
+    @Test(timeout = 10_000)
+    fun `crafted markup takes linear time`() {
+        val units = listOf("<a", "<link ", "<link/a=", "<link a=\"", "<script/a=")
+        for (unit in units) {
+            PageGuard.markup(unit.repeat(200_000))
+        }
+    }
+
+    @Test
+    fun `frames, objects and embeds become elements without a window, an iframe's content staying text`() {
         assertThat(PageGuard.markup("""<iframe srcdoc="<link rel=preconnect href=//x>"></iframe>"""))
             .isEqualTo("""<xmp srcdoc="<meta rel=preconnect href=//x>"></xmp>""")
-        assertThat(PageGuard.markup("<IFRAME></IFRAME><frameset></frameset><fencedframe></fencedframe>"))
-            .isEqualTo("<xmp></xmp><x-frameset></x-frameset><x-fencedframe></x-fencedframe>")
+        assertThat(PageGuard.markup("<IFRAME></IFRAME><frameset><frame></frameset><fencedframe></fencedframe>"))
+            .isEqualTo("<xmp></xmp><x-frameset><x-frame></x-frameset><x-fencedframe></x-fencedframe>")
+        assertThat(PageGuard.markup("""<object data="about:blank"></object><embed src="about:blank">"""))
+            .isEqualTo("""<x-object data="about:blank"></x-object><x-embed src="about:blank">""")
     }
 
     @Test
@@ -68,5 +86,9 @@ class PageGuardTest {
     fun `markup without anything to guard is unchanged`() {
         val ordinary = """<!doctype html><p class="a">x < y</p><img src=a.png><a href="#">b</a> <3 <"""
         assertThat(PageGuard.markup(ordinary)).isEqualTo(ordinary)
+        for (template in File("src/main/assets/templates").listFiles { file -> file.extension == "html" }!!) {
+            val source = template.readText()
+            assertWithMessage(template.name).that(PageGuard.markup(source)).isEqualTo(source)
+        }
     }
 }

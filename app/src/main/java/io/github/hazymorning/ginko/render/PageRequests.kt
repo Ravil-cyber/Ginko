@@ -1,6 +1,7 @@
 package io.github.hazymorning.ginko.render
 
 import android.net.Uri
+import android.os.SystemClock
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
@@ -17,7 +18,13 @@ internal class PageRequests(
     private val page: () -> Page,
     private val onBlocked: (permission: String) -> Unit,
 ) {
-    class Page(val document: String, val permissions: RenderPermissions, val appIconTargets: Set<String>)
+    /** [deadline] is the [SystemClock.uptimeMillis] by which the page must be ready. */
+    class Page(
+        val document: String,
+        val permissions: RenderPermissions,
+        val appIconTargets: Set<String>,
+        val deadline: Long,
+    )
 
     private val loader =
         WebViewAssetLoader
@@ -38,13 +45,16 @@ internal class PageRequests(
         }
         val path = url.encodedPath.orEmpty()
         if (path.startsWith(HOME_ASSISTANT_PREFIX)) {
-            if (!page().permissions.homeAssistant) {
+            val current = page()
+            if (!current.permissions.homeAssistant) {
                 onBlocked(TemplatePermissions.HOME_ASSISTANT)
                 return status(FORBIDDEN, "Forbidden")
             }
             if (request.method != "GET") return status(METHOD_NOT_ALLOWED, "Method Not Allowed")
             val query = url.encodedQuery?.let { "?$it" }.orEmpty()
-            return when (val image = homeAssistantImages.fetch(path.removePrefix(HOME_ASSISTANT_PREFIX) + query)) {
+            val timeoutMillis = current.deadline - SystemClock.uptimeMillis() - SHOW_IMAGE_MILLIS
+            val image = homeAssistantImages.fetch(path.removePrefix(HOME_ASSISTANT_PREFIX) + query, timeoutMillis)
+            return when (image) {
                 is HaImage.Image -> response(image.mimeType, image.bytes)
                 is HaImage.Unavailable -> status(image.code, image.reason)
             }
@@ -80,6 +90,9 @@ internal class PageRequests(
         private const val BAD_REQUEST = 400
         private const val FORBIDDEN = 403
         private const val METHOD_NOT_ALLOWED = 405
+
+        /** What a page needs after its last image to decode it and report ready. */
+        private const val SHOW_IMAGE_MILLIS = 1_000L
 
         /** Covers fetch, WebSocket and beacons, which interception can't see. */
         fun contentSecurityPolicy(permissions: RenderPermissions): String {

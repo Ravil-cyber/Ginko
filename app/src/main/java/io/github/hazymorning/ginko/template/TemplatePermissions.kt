@@ -78,8 +78,9 @@ object TemplatePermissions {
             (features.usesLocation && !permissions.location) ||
             (features.usesCalendar && !permissions.calendar)
 
+    /** Without the permission, the template's Jinja must not even reach Home Assistant. */
     fun rendersWithHomeAssistant(features: TemplateFeatures, permissions: RenderPermissions): Boolean =
-        features.homeAssistant && (!features.homeAssistantOptional || permissions.homeAssistant)
+        features.homeAssistant && permissions.homeAssistant
 
     fun keptOnReload(granted: Set<String>): Set<String> = granted.filterTo(mutableSetOf()) { it == HOME_ASSISTANT }
 

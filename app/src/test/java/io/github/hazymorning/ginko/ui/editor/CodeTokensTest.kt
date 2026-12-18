@@ -61,7 +61,20 @@ class CodeTokensTest {
     fun `a long string such as an icon path is one token`() {
         val path = "M480-80q" + "1.5-2.5t".repeat(10_000)
         val text = "<script>const d = '$path';</script>"
-        val strings = CodeTokens.scan(text).filter { it.kind == TokenKind.STRING }
-        assertThat(texts(text, strings)).containsExactly(TokenKind.STRING to "'$path'")
+        val tokens = texts(text, CodeTokens.scan(text))
+        assertThat(tokens.filter { it.first == TokenKind.STRING }).containsExactly(TokenKind.STRING to "'$path'")
+        assertThat(tokens.count { it.first == TokenKind.NUMBER }).isEqualTo(0)
+    }
+
+    @Test
+    fun `comment markers inside strings are text, quotes inside comments too`() {
+        val text = """<script>go('http://x', 2) /* it's */ f()</script><style>p { content: "/*"; top: 1px }</style>"""
+        val tokens = texts(text, CodeTokens.scan(text))
+        assertThat(tokens.filter { it.first == TokenKind.COMMENT || it.first == TokenKind.STRING })
+            .containsExactly(
+                TokenKind.STRING to "'http://x'",
+                TokenKind.COMMENT to "/* it's */",
+                TokenKind.STRING to "\"/*\"",
+            ).inOrder()
     }
 }

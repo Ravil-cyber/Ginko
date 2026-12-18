@@ -69,7 +69,8 @@ class SampleData(private val context: Context) {
         val forecast =
             Forecast(
                 place = Place(context.getString(R.string.sample_place), LATITUDE, LONGITUDE),
-                fetchedAt = now.toInstant().toEpochMilli(),
+                // To the second, every thumbnail would miss the preview cache.
+                fetchedAt = now.truncatedTo(ChronoUnit.MINUTES).toInstant().toEpochMilli(),
                 utcOffsetSeconds = now.offset.totalSeconds,
                 current =
                     Forecast.Current(

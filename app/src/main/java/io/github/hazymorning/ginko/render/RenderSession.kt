@@ -12,6 +12,7 @@ import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AndroidRuntimeException
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,7 @@ import android.webkit.WebViewClient
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -66,6 +68,9 @@ internal class RenderSession private constructor(
     @Volatile
     private var appIconTargets = emptySet<String>()
 
+    @Volatile
+    private var deadline = 0L
+
     private val refused: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private var unloaded: CompletableDeferred<Unit>? = null
@@ -82,6 +87,8 @@ internal class RenderSession private constructor(
         data class Captured(val bitmap: Bitmap, val report: ReadyReport) : Outcome
 
         data object NotReady : Outcome
+
+        data object NotDrawn : Outcome
 
         data object NoFrame : Outcome
 
@@ -114,6 +121,8 @@ internal class RenderSession private constructor(
         readyTimeoutMillis: Long,
         pagePermissions: RenderPermissions,
     ): Outcome {
+        // The renderer may have died while open() drew the blank page.
+        if (!healthy) return Outcome.RendererGone
         document = html
         appIconTargets = AppIconTargets.of(html)
         permissions = pagePermissions
@@ -126,8 +135,7 @@ internal class RenderSession private constructor(
                 is ReadySignal.Ready -> signal.report
                 ReadySignal.RendererGone -> return Outcome.RendererGone
             }
-        val bitmap = withTimeoutOrNull(CAPTURE_TIMEOUT_MILLIS) { captureFrame() } ?: return Outcome.NoFrame
-        return Outcome.Captured(bitmap, report)
+        return capture(report)
     }
 
     private suspend fun load(readyTimeoutMillis: Long): ReadySignal? {
@@ -139,6 +147,7 @@ internal class RenderSession private constructor(
         awaitSize()
         val ready = CompletableDeferred<ReadySignal>()
         readySignal = ready
+        deadline = SystemClock.uptimeMillis() + readyTimeoutMillis
         webView.loadUrl(PageRequests.DOCUMENT_URL)
         return withTimeoutOrNull(readyTimeoutMillis) { ready.await() }
     }
@@ -173,6 +182,8 @@ internal class RenderSession private constructor(
         }
     }
 
+    private fun page() = PageRequests.Page(document, permissions, appIconTargets, deadline)
+
     private fun startedAtSize(report: ReadyReport): Boolean =
         PixelMapping.viewportFits(report.viewport.width, report.viewport.height, widthPx, heightPx, density)
 
@@ -201,6 +212,18 @@ internal class RenderSession private constructor(
         }
     }
 
+    /** Ends the renderer if a script keeps it busy; every page shares it, so true means every session died. */
+    suspend fun stopIfStuck(): Boolean {
+        if (!healthy) return false
+        val answered =
+            withTimeoutOrNull(PROBE_TIMEOUT_MILLIS) {
+                suspendCancellableCoroutine { continuation ->
+                    webView.evaluateJavascript("0") { continuation.resume(Unit) }
+                }
+            }
+        return answered == null && webView.webViewRenderProcess?.terminate() == true
+    }
+
     fun release() {
         readySignal?.cancel()
         imageReader.setOnImageAvailableListener(null, null)
@@ -213,28 +236,46 @@ internal class RenderSession private constructor(
         imageReader.close()
     }
 
-    // VISUAL_STATE_CALLBACK is checked in open().
-    @SuppressLint("RequiresFeature")
-    private suspend fun captureFrame(): Bitmap {
-        suspendCancellableCoroutine { continuation ->
-            WebViewCompat.postVisualStateCallback(webView, currentToken) { continuation.resume(Unit) }
-        }
-        val imagesBeforeCommit =
+    /** The newest frame drawn after the page was ready, or the stage that failed. */
+    @SuppressLint("RequiresFeature") // VISUAL_STATE_CALLBACK is checked in open().
+    private suspend fun capture(report: ReadyReport): Outcome {
+        // Images received when the ready page was first drawn; null if it never was.
+        var redrawn: Long? = null
+        withTimeoutOrNull(CAPTURE_TIMEOUT_MILLIS) {
             suspendCancellableCoroutine { continuation ->
-                val callback = Runnable { continuation.resume(imagesReceived.value) }
-                webView.viewTreeObserver.registerFrameCommitCallback(callback)
-                continuation.invokeOnCancellation { webView.viewTreeObserver.unregisterFrameCommitCallback(callback) }
-                webView.invalidate()
+                WebViewCompat.postVisualStateCallback(webView, currentToken) { continuation.resume(Unit) }
             }
-        imagesReceived.first { it > imagesBeforeCommit }
-        // An older frame may arrive first; wait for the display to settle.
-        withTimeoutOrNull(SETTLE_LIMIT_MILLIS) {
-            while (true) {
-                val seen = imagesReceived.value
-                withTimeoutOrNull(SETTLE_MILLIS) { imagesReceived.first { it > seen } } ?: break
+            redraw()
+            val drawn = imagesReceived.value
+            redrawn = drawn
+            // One lost draw must not fail the capture: draw again until a frame arrives.
+            while (withTimeoutOrNull(REDRAW_MILLIS) { imagesReceived.first { it > drawn } } == null) redraw()
+            // An older frame may arrive first; wait for the display to settle.
+            withTimeoutOrNull(SETTLE_LIMIT_MILLIS) {
+                while (true) {
+                    val seen = imagesReceived.value
+                    withTimeoutOrNull(SETTLE_MILLIS) { imagesReceived.first { it > seen } } ?: break
+                }
             }
         }
-        return checkNotNull(latestImage).toBitmap()
+        val drawn = redrawn
+        val image = latestImage?.takeIf { drawn != null && imagesReceived.value > drawn }
+        // A dead renderer still answers the visual state callback, and the WebView then draws only its background.
+        return when {
+            !healthy -> Outcome.RendererGone
+            image != null -> Outcome.Captured(image.toBitmap(), report)
+            drawn == null -> Outcome.NotDrawn
+            else -> Outcome.NoFrame
+        }
+    }
+
+    /** Invalidates the page; resumes once the next frame has handed it to the render thread. */
+    private suspend fun redraw() {
+        suspendCancellableCoroutine { continuation ->
+            webView.invalidate()
+            // Runs before that frame's traversal; Dispatchers.Main resumes after it.
+            webView.postOnAnimation { continuation.resume(Unit) }
+        }
     }
 
     private var packed: ByteBuffer? = null
@@ -272,8 +313,8 @@ internal class RenderSession private constructor(
                 isMainFrame,
                 _,
             ->
-            val data = message.data
-            if (isMainFrame && data != null) onReady(data)
+            // Templates can post ArrayBuffers too; reading those as text throws.
+            if (isMainFrame && message.type == WebMessageCompat.TYPE_STRING) message.data?.let(::onReady)
         }
     }
 
@@ -364,18 +405,20 @@ internal class RenderSession private constructor(
 
         private const val MAX_IMAGES = 3
         private const val CAPTURE_TIMEOUT_MILLIS = 3_000L
+        private const val REDRAW_MILLIS = 250L
         private const val LAYOUT_TIMEOUT_MILLIS = 1_000L
         private const val SETTLE_MILLIS = 80L
         private const val SETTLE_LIMIT_MILLIS = 250L
         private const val BLANK_PAGE = "about:blank"
         private const val UNLOAD_TIMEOUT_MILLIS = 1_000L
+        private const val PROBE_TIMEOUT_MILLIS = 1_000L
         private val COOKIE_PATHS = listOf("/", "/widget", "/widget/", "/widget/index.html")
         private const val MAX_MESSAGES = 100
         private const val BYTES_PER_PIXEL = 4
         private val JSON = Json { ignoreUnknownKeys = true }
 
         @SuppressLint("SetJavaScriptEnabled") // Templates need JS; sandboxed below.
-        fun open(
+        suspend fun open(
             context: Context,
             widthPx: Int,
             heightPx: Int,
@@ -461,13 +504,15 @@ internal class RenderSession private constructor(
                     loadWithOverviewMode = false
                     setSupportZoom(false)
                     setGeolocationEnabled(false)
+                    // Without it, trimming memory takes back the tile memory that the first draw below grants.
+                    offscreenPreRaster = true
                 }
                 val requests =
                     PageRequests(
                         appIcons,
                         WebViewAssetLoader.AssetsPathHandler(context),
                         homeAssistantImages,
-                        page = { PageRequests.Page(session.document, session.permissions, session.appIconTargets) },
+                        page = session::page,
                         onBlocked = { session.refused += it },
                     )
                 view.webViewClient = session.PageClient(requests)
@@ -480,6 +525,11 @@ internal class RenderSession private constructor(
                     ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
                 )
                 presentation.show()
+                // WebView gives its renderer tile memory only once it draws with a page loaded, and a template
+                // committed before that can be captured blank: load and draw a blank page first. The draw only
+                // needs the load started, so a timeout here is harmless.
+                session.idle()
+                withTimeoutOrNull(REDRAW_MILLIS) { session.redraw() }
                 return Opening.Opened(session)
             } catch (failure: Throwable) {
                 discard()

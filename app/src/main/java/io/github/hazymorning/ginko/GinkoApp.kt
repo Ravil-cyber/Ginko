@@ -40,6 +40,7 @@ import io.github.hazymorning.ginko.widget.SnapshotStore
 import io.github.hazymorning.ginko.widget.WidgetProvider
 import io.github.hazymorning.ginko.widget.WidgetStore
 import io.github.hazymorning.ginko.widget.WidgetViews
+import java.io.IOException
 import java.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -125,7 +126,15 @@ class AppGraph(private val context: Context) {
     val widgetData = WidgetDataSource(context, settings, weather, calendar)
     val placeSearch = PlaceSearch(http)
 
-    val templatesPrepared: Deferred<List<String>> = scope.async { templates.prepare() }
+    val templatesPrepared: Deferred<List<String>> =
+        scope.async {
+            try {
+                templates.prepare()
+            } catch (_: IOException) {
+                // A full disk keeps the old copies until a later start instead of crashing every start.
+                emptyList()
+            }
+        }
     val previews = TemplatePreviews(context, templates, templatesPrepared, homeAssistant, renderer, widgetData)
     val importer = TemplateImporter(context.contentResolver, http.newBuilder().followSslRedirects(false).build())
     val widgets = WidgetStore(context)

@@ -10,8 +10,11 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.LooperMode
 
+/** Off the main thread: the app's start-up work uses the same store there, and blocking it could deadlock. */
 @RunWith(AndroidJUnit4::class)
+@LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
 class TemplateRepositoryTest {
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val templates = application.graph.templates
