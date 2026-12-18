@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.1] - 2026-12-18
+
+### Better
+
+- **Error messages** say more clearly what went wrong.
+- **Slow Home Assistant images** no longer hold up a widget, which shows their last copy instead.
+- **Large templates** load and highlight faster.
+
+### Fixed
+
+- **Widgets and previews** no longer fail on some phones with "Couldn't capture the template's image".
+- **Templates** reach Home Assistant only with your permission, also with live updates on.
+- **Widgets restored from a backup** keep the right template.
+- **Full storage** no longer crashes the app.
+
 ## [0.3.0] - 2026-12-02
 
 ### New
