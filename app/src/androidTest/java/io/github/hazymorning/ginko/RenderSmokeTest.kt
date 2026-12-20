@@ -11,6 +11,8 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import io.github.hazymorning.ginko.render.RenderLog
 import io.github.hazymorning.ginko.render.RenderRequest
 import io.github.hazymorning.ginko.render.RenderResult
 import io.github.hazymorning.ginko.render.WidgetSize
@@ -37,6 +39,9 @@ class RenderSmokeTest {
         assertThat(result).isInstanceOf(RenderResult.Success::class.java)
         val success = result as RenderResult.Success
         val bitmap = success.bitmap
+        // Drawing directly is only for displays that deliver no frame.
+        val entry = context.graph.renderer.log.entries().last()
+        assertWithMessage(entry.toString()).that(entry.result).isEqualTo(RenderLog.Result.DISPLAY)
 
         assertThat(bitmap.width).isEqualTo(px(WIDTH_DP))
         assertThat(bitmap.height).isEqualTo(px(HEIGHT_DP))

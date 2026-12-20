@@ -21,6 +21,8 @@ class WidgetRenderer(
     private val idle = LinkedHashMap<SessionKey, RenderSession>()
     private var nextToken = 1L
 
+    internal val log = RenderLog()
+
     private data class SessionKey(val widthPx: Int, val heightPx: Int, val dark: Boolean)
 
     suspend fun render(request: RenderRequest): RenderResult = queue.withLock {
@@ -72,14 +74,37 @@ class WidgetRenderer(
         val widthPx = PixelMapping.dpToPx(request.size.widthDp, density)
         val heightPx = PixelMapping.dpToPx(request.size.heightDp, density)
         val key = SessionKey(widthPx, heightPx, request.dark)
+        val reused = idle[key]?.healthy == true
+
+        fun record(result: RenderLog.Result, trace: RenderSession.Trace, exception: RuntimeException? = null) = log.add(
+            RenderLog.Entry(
+                System.currentTimeMillis(),
+                widthPx,
+                heightPx,
+                request.dark,
+                reused,
+                result,
+                trace,
+                exception?.javaClass?.name,
+            ),
+        )
+        val opening =
+            try {
+                sessionFor(key)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (unexpected: RuntimeException) {
+                record(RenderLog.Result.EXCEPTION, RenderSession.Trace(), unexpected)
+                throw unexpected
+            }
         val session =
-            when (val opening = sessionFor(key)) {
+            when (opening) {
                 is RenderSession.Opening.Opened -> opening.session
 
-                is RenderSession.Opening.Unavailable -> return RenderResult.Failure(
-                    RenderError.WebViewUnavailable(opening.detail),
-                    emptyList(),
-                )
+                is RenderSession.Opening.Unavailable -> {
+                    record(RenderLog.Result.NO_WEBVIEW, RenderSession.Trace())
+                    return RenderResult.Failure(RenderError.WebViewUnavailable(opening.detail), emptyList())
+                }
             }
 
         fun failure(error: RenderError) =
@@ -89,7 +114,9 @@ class WidgetRenderer(
         var reusable = false
         try {
             val timeoutMillis = if (request.async) ASYNC_TIMEOUT_MILLIS else TIMEOUT_MILLIS
-            return when (val outcome = session.render(html, token, timeoutMillis, request.permissions)) {
+            val outcome = session.render(html, token, timeoutMillis, request.permissions)
+            record(outcome.result, session.trace)
+            return when (outcome) {
                 is RenderSession.Outcome.Captured -> {
                     reusable = true
                     RenderResult.Success(
@@ -115,6 +142,9 @@ class WidgetRenderer(
         } catch (cancelled: CancellationException) {
             reusable = true
             throw cancelled
+        } catch (unexpected: RuntimeException) {
+            record(RenderLog.Result.EXCEPTION, session.trace, unexpected)
+            throw unexpected
         } finally {
             withContext(NonCancellable) {
                 if (keepIdle && reusable && session.healthy && session.idle()) {
@@ -127,6 +157,15 @@ class WidgetRenderer(
             }
         }
     }
+
+    private val RenderSession.Outcome.result: RenderLog.Result
+        get() = when (this) {
+            is RenderSession.Outcome.Captured -> if (direct) RenderLog.Result.DIRECT else RenderLog.Result.DISPLAY
+            RenderSession.Outcome.NotReady -> RenderLog.Result.NOT_READY
+            RenderSession.Outcome.NotDrawn -> RenderLog.Result.NOT_DRAWN
+            RenderSession.Outcome.NoFrame -> RenderLog.Result.NO_FRAME
+            RenderSession.Outcome.RendererGone -> RenderLog.Result.RENDERER_GONE
+        }
 
     private suspend fun sessionFor(key: SessionKey): RenderSession.Opening {
         val kept = idle.remove(key)

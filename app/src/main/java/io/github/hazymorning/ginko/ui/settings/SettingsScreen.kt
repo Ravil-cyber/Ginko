@@ -1,6 +1,8 @@
 package io.github.hazymorning.ginko.ui.settings
 
+import android.content.ClipData
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -38,7 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -129,7 +134,7 @@ fun SettingsScreen(
             GroupTitle(stringResource(R.string.updates_title))
             UpdatesSection(viewModel, settings.lookForUpdates)
             GroupTitle(stringResource(R.string.settings_section_about))
-            About(onOpenPrivacy)
+            About(viewModel, snackbar, onOpenPrivacy)
         }
     }
 }
@@ -187,12 +192,15 @@ private fun UpdatesSection(viewModel: SettingsViewModel, lookAtStart: Boolean) {
 private const val PERCENT = 100
 
 @Composable
-private fun About(onOpenPrivacy: () -> Unit) {
+private fun About(viewModel: SettingsViewModel, snackbar: SnackbarHostState, onOpenPrivacy: () -> Unit) {
     var licenses by rememberSaveable { mutableStateOf(false) }
+    val clipboard = LocalClipboard.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     Group {
         GroupItem(
             index = 0,
-            count = 2,
+            count = 3,
             headline = stringResource(R.string.privacy_title),
             icon = R.drawable.ic_privacy,
             onClick = onOpenPrivacy,
@@ -200,10 +208,27 @@ private fun About(onOpenPrivacy: () -> Unit) {
         )
         GroupItem(
             index = 1,
-            count = 2,
+            count = 3,
             headline = stringResource(R.string.settings_about_licenses),
             icon = R.drawable.ic_license,
             onClick = { licenses = true },
+        )
+        GroupItem(
+            index = 2,
+            count = 3,
+            headline = stringResource(R.string.settings_diagnostics),
+            supporting = stringResource(R.string.settings_diagnostics_text),
+            icon = R.drawable.ic_content_copy,
+            onClick = {
+                scope.launch {
+                    val label = resources.getString(R.string.settings_diagnostics_label)
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, viewModel.diagnosticInfo())))
+                    // From Android 13 on, the system confirms a copy itself.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        snackbar.showSnackbar(resources.getString(R.string.settings_diagnostics_copied))
+                    }
+                }
+            },
         )
     }
     if (licenses) {

@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.AndroidRuntimeException
+import android.view.Display
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -27,6 +28,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
@@ -48,14 +51,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** VirtualDisplay rendering; WebView.draw(Canvas) is deprecated. */
+/** Renders on a private VirtualDisplay, and in software where that display delivers no frame. */
 internal class RenderSession private constructor(
     val widthPx: Int,
     val heightPx: Int,
     val dark: Boolean,
     private val density: Float,
-    private val imageReader: ImageReader,
-    private val virtualDisplay: VirtualDisplay,
+    private val frames: Frames,
+    @get:VisibleForTesting internal val virtualDisplay: VirtualDisplay,
+    private val displayEvents: DisplayEvents,
     private val presentation: Presentation,
     private val webView: WebView,
 ) {
@@ -77,14 +81,29 @@ internal class RenderSession private constructor(
     private val messages = mutableListOf<PageMessage>()
     private var readySignal: CompletableDeferred<ReadySignal>? = null
     private var currentToken = 0L
-    private var latestImage: Image? = null
-    private val imagesReceived = MutableStateFlow(0L)
+    private var windowDraws = 0
 
     var healthy = true
         private set
 
+    /** How far the last render got. */
+    var trace = Trace()
+        private set
+
+    /** For the diagnostic info; [captureMillis] and the counts cover the capture, from the ready page on. */
+    data class Trace(
+        val readyMillis: Long? = null,
+        val captureMillis: Long? = null,
+        val windowDraws: Int = 0,
+        val frames: Int = 0,
+        val displayState: Int = Display.STATE_UNKNOWN,
+        val displayPaused: Boolean = false,
+        val displayStopped: Boolean = false,
+    )
+
     sealed interface Outcome {
-        data class Captured(val bitmap: Bitmap, val report: ReadyReport) : Outcome
+        /** [direct]: drawn in software, as the display delivered no frame. */
+        data class Captured(val bitmap: Bitmap, val report: ReadyReport, val direct: Boolean) : Outcome
 
         data object NotReady : Outcome
 
@@ -121,12 +140,14 @@ internal class RenderSession private constructor(
         readyTimeoutMillis: Long,
         pagePermissions: RenderPermissions,
     ): Outcome {
+        trace = Trace()
         // The renderer may have died while open() drew the blank page.
         if (!healthy) return Outcome.RendererGone
         document = html
         appIconTargets = AppIconTargets.of(html)
         permissions = pagePermissions
         currentToken = token
+        val loading = SystemClock.uptimeMillis()
         var signal = load(readyTimeoutMillis)
         if (signal is ReadySignal.Ready && !startedAtSize(signal.report)) signal = load(readyTimeoutMillis)
         val report =
@@ -135,6 +156,7 @@ internal class RenderSession private constructor(
                 is ReadySignal.Ready -> signal.report
                 ReadySignal.RendererGone -> return Outcome.RendererGone
             }
+        trace = Trace(readyMillis = SystemClock.uptimeMillis() - loading)
         return capture(report)
     }
 
@@ -226,46 +248,76 @@ internal class RenderSession private constructor(
 
     fun release() {
         readySignal?.cancel()
-        imageReader.setOnImageAvailableListener(null, null)
         presentation.dismiss()
         // destroy() only after removal from the view hierarchy.
         webView.destroy()
         virtualDisplay.release()
-        latestImage?.close()
-        latestImage = null
-        imageReader.close()
+        frames.close()
     }
 
-    /** The newest frame drawn after the page was ready, or the stage that failed. */
+    /** The newest frame drawn after the page was ready, else the page drawn directly, else the stage that failed. */
     @SuppressLint("RequiresFeature") // VISUAL_STATE_CALLBACK is checked in open().
     private suspend fun capture(report: ReadyReport): Outcome {
+        val started = SystemClock.uptimeMillis()
+        val drawsBefore = windowDraws
+        val framesBefore = frames.received.value
+        // Whether the renderer has a frame of the ready page.
+        var visible = false
         // Images received when the ready page was first drawn; null if it never was.
         var redrawn: Long? = null
         withTimeoutOrNull(CAPTURE_TIMEOUT_MILLIS) {
             suspendCancellableCoroutine { continuation ->
                 WebViewCompat.postVisualStateCallback(webView, currentToken) { continuation.resume(Unit) }
             }
+            visible = true
             redraw()
-            val drawn = imagesReceived.value
+            val drawn = frames.received.value
             redrawn = drawn
             // One lost draw must not fail the capture: draw again until a frame arrives.
-            while (withTimeoutOrNull(REDRAW_MILLIS) { imagesReceived.first { it > drawn } } == null) redraw()
+            while (withTimeoutOrNull(REDRAW_MILLIS) { frames.received.first { it > drawn } } == null) redraw()
             // An older frame may arrive first; wait for the display to settle.
             withTimeoutOrNull(SETTLE_LIMIT_MILLIS) {
                 while (true) {
-                    val seen = imagesReceived.value
-                    withTimeoutOrNull(SETTLE_MILLIS) { imagesReceived.first { it > seen } } ?: break
+                    val seen = frames.received.value
+                    withTimeoutOrNull(SETTLE_MILLIS) { frames.received.first { it > seen } } ?: break
                 }
             }
         }
         val drawn = redrawn
-        val image = latestImage?.takeIf { drawn != null && imagesReceived.value > drawn }
+        val image = frames.latest?.takeIf { drawn != null && frames.received.value > drawn }
         // A dead renderer still answers the visual state callback, and the WebView then draws only its background.
-        return when {
-            !healthy -> Outcome.RendererGone
-            image != null -> Outcome.Captured(image.toBitmap(), report)
-            drawn == null -> Outcome.NotDrawn
-            else -> Outcome.NoFrame
+        val outcome =
+            when {
+                !healthy -> Outcome.RendererGone
+
+                image != null -> Outcome.Captured(image.toBitmap(), report, direct = false)
+
+                !visible -> Outcome.NotDrawn
+
+                // On some devices, the display delivers no frames.
+                else -> drawDirectly()?.let { Outcome.Captured(it, report, direct = true) } ?: Outcome.NoFrame
+            }
+        trace =
+            trace.copy(
+                captureMillis = SystemClock.uptimeMillis() - started,
+                windowDraws = windowDraws - drawsBefore,
+                frames = (frames.received.value - framesBefore).toInt(),
+                displayState = virtualDisplay.display.state,
+                displayPaused = displayEvents.paused,
+                displayStopped = displayEvents.stopped,
+            )
+        return outcome
+    }
+
+    /**
+     * Draws the page in software, which Chromium deprecates: slower, and without what only the GPU draws, such as
+     * canvas drawings, WebGL and video. Null if the WebView was never laid out.
+     */
+    private fun drawDirectly(): Bitmap? {
+        if (!webView.isLaidOut) return null
+        return createBitmap(widthPx, heightPx).applyCanvas {
+            translate(-webView.scrollX.toFloat(), -webView.scrollY.toFloat())
+            webView.draw(this)
         }
     }
 
@@ -324,13 +376,6 @@ internal class RenderSession private constructor(
         WebViewCompat.addDocumentStartJavaScript(webView, script, setOf(PageRequests.ORIGIN))
     }
 
-    private fun onImageAvailable(reader: ImageReader) {
-        val image = reader.acquireLatestImage() ?: return
-        latestImage?.close()
-        latestImage = image
-        imagesReceived.value += 1
-    }
-
     private fun onReady(json: String) {
         val report =
             try {
@@ -385,6 +430,48 @@ internal class RenderSession private constructor(
         }
     }
 
+    /** The display's frames, newest in [latest]. */
+    private class Frames(private val reader: ImageReader, handler: Handler) {
+        var latest: Image? = null
+            private set
+        val received = MutableStateFlow(0L)
+
+        init {
+            reader.setOnImageAvailableListener({ take() }, handler)
+        }
+
+        private fun take() {
+            val image = reader.acquireLatestImage() ?: return
+            latest?.close()
+            latest = image
+            received.value += 1
+        }
+
+        fun close() {
+            reader.setOnImageAvailableListener(null, null)
+            latest?.close()
+            latest = null
+            reader.close()
+        }
+    }
+
+    private class DisplayEvents : VirtualDisplay.Callback() {
+        var paused = false
+        var stopped = false
+
+        override fun onPaused() {
+            paused = true
+        }
+
+        override fun onResumed() {
+            paused = false
+        }
+
+        override fun onStopped() {
+            stopped = true
+        }
+    }
+
     private inner class PageChromeClient : WebChromeClient() {
         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
             val level =
@@ -427,6 +514,11 @@ internal class RenderSession private constructor(
             homeAssistantImages: HaImages,
         ): Opening {
             val imageReader = ImageReader.newInstance(widthPx, heightPx, PixelFormat.RGBA_8888, MAX_IMAGES)
+            val main = Handler(Looper.getMainLooper())
+            // Before the display exists: it replaces a frame nobody took without notifying the reader, so a missed
+            // first frame would keep the reader silent for good.
+            val frames = Frames(imageReader, main)
+            val displayEvents = DisplayEvents()
             var virtualDisplay: VirtualDisplay? = null
             var presentation: Presentation? = null
             var webView: WebView? = null
@@ -435,7 +527,7 @@ internal class RenderSession private constructor(
                 presentation?.dismiss()
                 webView?.destroy()
                 virtualDisplay?.release()
-                imageReader.close()
+                frames.close()
             }
             try {
                 // No flags: a private display, which needs no MediaProjection.
@@ -447,6 +539,8 @@ internal class RenderSession private constructor(
                         context.resources.displayMetrics.densityDpi,
                         imageReader.surface,
                         0,
+                        displayEvents,
+                        main,
                     )
                 // The theme's isLightTheme sets prefers-color-scheme.
                 val theme =
@@ -485,8 +579,9 @@ internal class RenderSession private constructor(
                         heightPx,
                         dark,
                         context.resources.displayMetrics.density,
-                        imageReader,
+                        frames,
                         virtualDisplay,
+                        displayEvents,
                         presentation,
                         view,
                     )
@@ -519,7 +614,7 @@ internal class RenderSession private constructor(
                 session.guardPages(PageGuard.script(context))
                 view.webChromeClient = session.PageChromeClient()
                 session.listenForReady()
-                imageReader.setOnImageAvailableListener(session::onImageAvailable, Handler(Looper.getMainLooper()))
+                view.viewTreeObserver.addOnDrawListener { session.windowDraws++ }
                 presentation.setContentView(
                     view,
                     ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),

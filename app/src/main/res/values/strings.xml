@@ -41,7 +41,7 @@
     <!-- Render errors -->
     <string name="render_error_timeout">Timed out: the template didn’t finish within %1$d s.</string>
     <string name="render_error_draw">The template loaded but wasn’t drawn in time.</string>
-    <string name="render_error_capture">The template was drawn, but its image didn’t arrive in time.</string>
+    <string name="render_error_capture">The template loaded, but no image could be made from it.</string>
     <string name="render_error_crashed">The WebView process stopped unexpectedly.</string>
     <string name="render_error_webview">No usable WebView available (%1$s). Update or turn on “Android System WebView”.</string>
     <string name="render_error_script">JavaScript error: %1$s (line %2$d)</string>
@@ -306,6 +306,10 @@
     <string name="settings_section_updates">Widgets</string>
     <string name="settings_section_about">About</string>
     <string name="settings_about_licenses">Licenses</string>
+    <string name="settings_diagnostics">Copy diagnostic info</string>
+    <string name="settings_diagnostics_text">For bug reports, without template content</string>
+    <string name="settings_diagnostics_copied">Diagnostic info copied</string>
+    <string name="settings_diagnostics_label">Ginko diagnostic info</string>
     <string name="settings_live_updates">Live updates</string>
     <string name="settings_live_updates_text">Every minute while the screen is on</string>
     <string name="settings_live_updates_blocked">Android blocked the start. Open the app again or turn off battery optimization.</string>

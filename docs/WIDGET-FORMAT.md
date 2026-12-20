@@ -226,6 +226,7 @@ Unchanged copies get the new design with app updates. Edited copies stay as they
 - The attributes of an action may total at most 4096 bytes, imported templates at most 1 MB.
 - Home Assistant requires an administrator account; after restoring from a backup, you have to sign in again.
 - For very large widgets, the app first leaves out the second theme variant and then further sizes, because of the memory limit in Android 17.
+- On some devices, the hidden display the app renders on delivers no image; the app then draws the page in software. There, what only the graphics chip draws, such as canvas drawings, WebGL and video, stays empty.
 
 ## Security
 

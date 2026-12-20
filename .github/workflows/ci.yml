@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
 
 permissions:
@@ -27,8 +27,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Spotless, lint, unit tests, debug APK
-        run: ./gradlew spotlessCheck lint testDebugUnitTest assembleDebug
+      - name: Spotless, lint, unit tests, debug and test APKs
+        run: ./gradlew spotlessCheck lint testDebugUnitTest assembleDebug assembleDebugAndroidTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: debug-apk

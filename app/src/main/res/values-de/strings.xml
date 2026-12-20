@@ -40,7 +40,7 @@
     <!-- Render errors -->
     <string name="render_error_timeout">Zeitüberschreitung: Die Vorlage war nach %1$d\u00A0Sek. nicht fertig.</string>
     <string name="render_error_draw">Die Vorlage wurde geladen, aber nicht rechtzeitig gezeichnet.</string>
-    <string name="render_error_capture">Die Vorlage wurde gezeichnet, aber ihr Bild kam nicht rechtzeitig an.</string>
+    <string name="render_error_capture">Die Vorlage wurde geladen, aber es ließ sich kein Bild daraus erstellen.</string>
     <string name="render_error_crashed">Der WebView-Prozess wurde unerwartet beendet.</string>
     <string name="render_error_webview">Keine nutzbare WebView vorhanden (%1$s). Aktualisiere oder aktiviere „Android System WebView“.</string>
     <string name="render_error_script">JavaScript-Fehler: %1$s (Zeile %2$d)</string>
@@ -301,6 +301,10 @@
     <string name="settings_section_updates">Widgets</string>
     <string name="settings_section_about">Über die App</string>
     <string name="settings_about_licenses">Lizenzen</string>
+    <string name="settings_diagnostics">Diagnosedaten kopieren</string>
+    <string name="settings_diagnostics_text">Für Fehlerberichte, ohne Inhalte der Vorlagen</string>
+    <string name="settings_diagnostics_copied">Diagnosedaten kopiert</string>
+    <string name="settings_diagnostics_label">Ginko-Diagnosedaten</string>
     <string name="settings_live_updates">Live-Updates</string>
     <string name="settings_live_updates_text">Jede Minute, solange der Bildschirm an ist</string>
     <string name="settings_live_updates_blocked">Android hat den Start blockiert. Öffne die App noch einmal oder schalte die Akkuoptimierung aus.</string>

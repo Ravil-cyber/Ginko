@@ -9,8 +9,21 @@ permissions:
 
 jobs:
   device-test:
-    name: Render test on an emulator
+    name: Render test on API ${{ matrix.api-level }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Android: its emulator's WebView is too old for Ginko, while phones update theirs.
+          - api-level: "31"
+            webview: true
+          # Android 17 SDK packages carry the minor version.
+          - api-level: "37.0"
+    env:
+      # A Chromium snapshot of the WebView; debuggable emulator images accept it as the WebView provider.
+      WEBVIEW_URL: https://storage.googleapis.com/chromium-browser-snapshots/AndroidDesktop_x64/1778552/chrome-android-desktop.zip
+      WEBVIEW_SHA256: 28cfba6b16f2ad2408683409c25d106fc4c6d1093af67d43c8ba717692f80cc2
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -25,18 +38,29 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Download a current WebView
+        if: matrix.webview
+        run: |
+          curl -fsSL -o webview.zip "$WEBVIEW_URL"
+          echo "$WEBVIEW_SHA256  webview.zip" | sha256sum -c -
+          unzip -j webview.zip chrome-android-desktop/apks/SystemWebView.apk
+          rm webview.zip
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          # Android 17 SDK packages carry the minor version.
-          api-level: "37.0"
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
+          disk-size: 6G
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest
+          # The runner starts each line in its own shell.
+          script: |
+            if [ -f SystemWebView.apk ]; then adb install SystemWebView.apk && adb shell cmd webviewupdate set-webview-implementation com.android.webview; fi
+            adb shell dumpsys webviewupdate | sed -n "/Current WebView package/p"
+            ./gradlew connectedDebugAndroidTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: device-test-report
+          name: device-test-report-${{ matrix.api-level }}
           path: |
             app/build/reports/androidTests/connected
             app/build/outputs/androidTest-results/connected

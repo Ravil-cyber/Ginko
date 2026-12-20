@@ -86,7 +86,7 @@ What data Ginko processes, where it goes and what stays on the device. Before ev
 | The app's WebView profile | The app deletes storage and cookies of the widget pages before every render; whatever the Home Assistant login page stores remains | never |
 | Android Keystore | AES key `home-assistant-token`; it never leaves the Keystore | never |
 
-While its process runs, the app keeps the decrypted token, rendered Home Assistant templates and images from Home Assistant in memory.
+While its process runs, the app keeps the decrypted token, rendered Home Assistant templates and images from Home Assistant in memory. It also keeps a record of its last 20 renders there: when each ran, its size and theme, whether it reused a WebView, how long its steps took, how many draws and frames it counted, the state of the hidden display, how far it got and the type of an error that stopped it, without template content. "Copy diagnostic info" in Settings copies this record to the clipboard, together with the app version and package name, the Android version, the WebView package and version, the device maker and model and whether battery saver is on; the app sends none of it.
 
 The backup rules (`res/xml/data_extraction_rules.xml`) include only `templates/`, `templates.json` and `widgets.json`. Settings are never backed up; only this device's key could decrypt the token anyway.
 

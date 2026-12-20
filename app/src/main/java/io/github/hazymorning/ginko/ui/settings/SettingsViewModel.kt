@@ -70,6 +70,8 @@ class SettingsViewModel(private val application: Application) : ViewModel() {
 
     val update: StateFlow<UpdateState> = graph.updates.state
 
+    fun diagnosticInfo(): String = DiagnosticInfo.text(application, graph.renderer.log.entries())
+
     var url by mutableStateOf("")
 
     val token = TextFieldState()
