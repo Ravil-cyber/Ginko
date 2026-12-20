@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.2] - 2026-12-20
+
+### New
+
+- **Diagnostic info** in Settings, to copy into a bug report.
+
+### Fixed
+
+- **Widgets and previews** no longer fail on some phones with Android 12 or 13.
+
 ## [0.3.1] - 2026-12-18
 
 ### Better
