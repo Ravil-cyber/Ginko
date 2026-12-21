@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0] - 2026-12-21
+
+### New
+
+- **The editor** shows templates at the sizes your widgets really have, also in landscape, and warns when text gets cut off.
+
+### Better
+
+- **Built-in templates** fit their text at every size.
+- **Template previews** show the size a new widget gets.
+- **Loading and setup messages** sit in the middle of the widget and fit every size.
+
 ## [0.3.2] - 2026-12-20
 
 ### New
