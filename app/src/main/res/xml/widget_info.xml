@@ -2,7 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="io.github.hazymorning.ginko.widget.ConfigureActivity"
     android:description="@string/widget_description"
-    android:initialLayout="@layout/widget"
+    android:initialLayout="@layout/widget_message_icon"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:minResizeWidth="40dp"

@@ -17,6 +17,7 @@ import io.github.hazymorning.ginko.template.TemplateFeatures
 import io.github.hazymorning.ginko.template.TemplateInfo
 import io.github.hazymorning.ginko.update.RenderWorker
 import io.github.hazymorning.ginko.widget.WidgetSizes
+import io.github.hazymorning.ginko.widget.WidgetViews
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,9 +37,13 @@ class ConfigureViewModel(private val application: Application, private val widge
     private val events = Channel<ConfigureEvent>(Channel.BUFFERED)
     val eventFlow = events.receiveAsFlow()
 
+    /** The widget's size, which the previews show. */
     val size: WidgetSize =
-        WidgetSizes.from(AppWidgetManager.getInstance(application).getAppWidgetOptions(widgetId)).firstOrNull()
-            ?: DEFAULT_SIZE
+        application.resources.configuration.let { configuration ->
+            val options = AppWidgetManager.getInstance(application).getAppWidgetOptions(widgetId)
+            WidgetSizes.shown(WidgetSizes.from(options), configuration)
+                ?: WidgetSizes.newWidget(WidgetSizes.grid(application), configuration)
+        }
 
     val templates: StateFlow<List<TemplateInfo>> =
         graph.templates.templates.stateIn(
@@ -111,6 +116,10 @@ class ConfigureViewModel(private val application: Application, private val widge
             }
             val periodic = TemplateFeatures.of(source).needsPeriodicUpdates
             graph.widgets.bind(widgetId, templateId, periodic)
+            // A new widget may show "Tap to set up" until its first render.
+            if (!configured) {
+                AppWidgetManager.getInstance(application).updateAppWidget(widgetId, WidgetViews.loading(application))
+            }
             RenderWorker.enqueue(application, intArrayOf(widgetId), force = true)
             // May start the live service, allowed only in the foreground.
             graph.scheduler.reconcile()
@@ -120,9 +129,6 @@ class ConfigureViewModel(private val application: Application, private val widge
 
     companion object {
         private const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        /** 2x2 cells, for launchers that report no size yet. */
-        private val DEFAULT_SIZE = WidgetSize(180f, 180f)
 
         fun factory(widgetId: Int) =
             viewModelFactory { initializer { ConfigureViewModel(checkNotNull(this[APPLICATION_KEY]), widgetId) } }

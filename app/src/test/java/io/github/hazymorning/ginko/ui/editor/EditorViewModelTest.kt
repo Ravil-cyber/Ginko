@@ -1,6 +1,7 @@
 package io.github.hazymorning.ginko.ui.editor
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
 import android.os.Looper
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
@@ -39,7 +40,9 @@ class EditorViewModelTest {
     }
 
     private fun editor(templateId: String, state: SavedStateHandle) =
-        EditorViewModel(application, state, templateId, null).also { editor -> waitFor { editor.loaded } }
+        EditorViewModel(application, state, templateId, null, AppWidgetManager.INVALID_APPWIDGET_ID).also { editor ->
+            waitFor { editor.loaded }
+        }
 
     private fun afterProcessDeath(state: SavedStateHandle): SavedStateHandle =
         SavedStateHandle.createHandle(state.savedStateProvider().saveState(), null)
@@ -74,10 +77,27 @@ class EditorViewModelTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
         waitFor { editor.missingPermissions.isNotEmpty() }
         editor.allowRequested()
-        editor.reloadIfUnchanged()
+        editor.refresh()
         waitFor { stored(id).contains(TemplatePermissions.LOCATION) }
         shadowOf(Looper.getMainLooper()).idle()
         assertThat(editor.missingPermissions).isEmpty()
+    }
+
+    @Test
+    fun `the preview opens at a new widget's size, and a size picked stays after Android ended the app`() {
+        val id = template("<p>saved</p>")
+        val state = SavedStateHandle()
+        val editor = editor(id, state)
+        waitFor { editor.size != null }
+        assertThat(editor.size?.kind).isEqualTo(PreviewSize.Kind.NEW_WIDGET)
+        assertThat(editor.size?.let { it.columns to it.rows }).isEqualTo(2 to 2)
+        // No widget shows the grid turned sideways, so there are no sizes for it.
+        assertThat(editor.landscape).isNull()
+
+        editor.selectSize(editor.sizes.first { it.columns == 4 && it.rows == 1 })
+        val restored = editor(id, afterProcessDeath(state))
+        waitFor { restored.size != null }
+        assertThat(restored.size?.let { it.columns to it.rows }).isEqualTo(4 to 1)
     }
 
     private fun stored(id: String): Set<String> {

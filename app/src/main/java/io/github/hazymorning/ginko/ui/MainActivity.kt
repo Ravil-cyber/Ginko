@@ -1,5 +1,6 @@
 package io.github.hazymorning.ginko.ui
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -62,9 +63,16 @@ class MainActivity : ComponentActivity() {
         val templateId = intent.getStringExtra(EXTRA_TEMPLATE_ID)
         val link = intent.dataString?.let(AppLink::of)
         return when {
-            templateId != null -> EditorRoute(templateId, intent.getStringExtra(EXTRA_MESSAGE))
+            templateId != null -> EditorRoute(
+                templateId,
+                intent.getStringExtra(EXTRA_MESSAGE),
+                intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+            )
+
             link == AppLink.SETTINGS || link == AppLink.PLACE -> SettingsRoute(place = link == AppLink.PLACE)
+
             intent.getBooleanExtra(EXTRA_SETTINGS, false) -> SettingsRoute()
+
             else -> null
         }
     }
@@ -72,12 +80,15 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_TEMPLATE_ID = "templateId"
         private const val EXTRA_MESSAGE = "message"
+        private const val EXTRA_WIDGET_ID = "widgetId"
         private const val EXTRA_SETTINGS = "settings"
 
-        fun editorIntent(context: Context, templateId: String, message: String): Intent =
+        /** Opens the editor showing [message], with the preview at the size of the widget [widgetId]. */
+        fun editorIntent(context: Context, templateId: String, message: String, widgetId: Int): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_TEMPLATE_ID, templateId)
                 .putExtra(EXTRA_MESSAGE, message)
+                .putExtra(EXTRA_WIDGET_ID, widgetId)
                 .addFlags(REUSE_FLAGS)
 
         fun settingsIntent(context: Context): Intent =
@@ -93,9 +104,14 @@ private sealed interface Route
 private data object TemplateListRoute : Route
 
 @Serializable
-private data class EditorRoute(val templateId: String, val widgetError: String? = null) : Route
+private data class EditorRoute(
+    val templateId: String,
+    val widgetError: String? = null,
+    val widgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+) : Route
 
 private const val LATER_WIDGET_ERROR = "laterWidgetError"
+private const val LATER_WIDGET_ID = "laterWidgetId"
 
 @Serializable
 private data class SettingsRoute(val place: Boolean = false) : Route
@@ -128,11 +144,19 @@ private fun AppNavigation(requested: Route?, onConsumed: () -> Unit) {
             val laterError by entry.savedStateHandle
                 .getStateFlow<String?>(LATER_WIDGET_ERROR, null)
                 .collectAsStateWithLifecycle()
+            val laterWidget by entry.savedStateHandle
+                .getStateFlow(LATER_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+                .collectAsStateWithLifecycle()
             EditorScreen(
                 templateId = route.templateId,
                 widgetError = route.widgetError,
+                widgetId = route.widgetId,
                 laterWidgetError = laterError,
-                onLaterWidgetErrorShown = { entry.savedStateHandle[LATER_WIDGET_ERROR] = null },
+                laterWidgetId = laterWidget,
+                onLaterWidgetShown = {
+                    entry.savedStateHandle[LATER_WIDGET_ERROR] = null
+                    entry.savedStateHandle[LATER_WIDGET_ID] = AppWidgetManager.INVALID_APPWIDGET_ID
+                },
                 onBack = { navController.popBackStack() },
                 canAddToHomeScreen = true,
             )
@@ -169,6 +193,7 @@ private fun AppNavigation(requested: Route?, onConsumed: () -> Unit) {
         if (editorRoute != null && openEditor != null) {
             // A second editor on top could overwrite unsaved changes.
             openEditor.savedStateHandle[LATER_WIDGET_ERROR] = editorRoute.widgetError
+            openEditor.savedStateHandle[LATER_WIDGET_ID] = editorRoute.widgetId
         } else {
             navController.navigate(requested) { launchSingleTop = requested is SettingsRoute }
         }

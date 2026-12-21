@@ -60,22 +60,24 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
     val state: StateFlow<TemplateListState?> =
         combine(graph.templates.templates, graph.widgets.all) { templates, records ->
             val manager = AppWidgetManager.getInstance(application)
+            val configuration = application.resources.configuration
             val placed = WidgetProvider.placedWidgetIds(application).toSet()
             val widgetsByTemplate =
                 records.entries
                     .filter { it.key in placed }
                     .groupBy({ it.value.templateId }, { it.key })
+            val newWidget = WidgetSizes.newWidget(WidgetSizes.grid(application), configuration)
             val items =
                 templates.map { info ->
                     val widgetIds = widgetsByTemplate[info.id].orEmpty()
+                    // As in the editor: the smallest of the template's widgets, where text is cut off first.
                     val size =
-                        widgetIds.firstNotNullOfOrNull {
-                            WidgetSizes
-                                .from(
-                                    manager.getAppWidgetOptions(it),
-                                ).firstOrNull()
-                        }
-                    TemplateItem(info, widgetIds.size, size ?: DEFAULT_PREVIEW_SIZE, graph.templates.newerBuiltIn(info))
+                        widgetIds
+                            .mapNotNull {
+                                WidgetSizes.shown(WidgetSizes.from(manager.getAppWidgetOptions(it)), configuration)
+                            }
+                            .minByOrNull { it.widthDp * it.heightDp }
+                    TemplateItem(info, widgetIds.size, size ?: newWidget, graph.templates.newerBuiltIn(info))
                 }
             TemplateListState(items, hasWidgets = widgetsByTemplate.isNotEmpty())
         }.flowOn(Dispatchers.Default)
@@ -215,9 +217,6 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
 
     companion object {
         private const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        /** About 4x2 cells on a phone. */
-        private val DEFAULT_PREVIEW_SIZE = WidgetSize(300f, 150f)
 
         val Factory = viewModelFactory { initializer { TemplateListViewModel(checkNotNull(this[APPLICATION_KEY])) } }
     }

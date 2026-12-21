@@ -22,7 +22,7 @@ Ginko lets you turn HTML, CSS, and JavaScript into home screen widgets. Since a 
 
 <br>
 
-- Editor with a live preview at every widget size
+- Editor with a live preview at the sizes your widgets really have, and a warning when text gets cut off
 - Tap something in the preview to choose what it does on your home screen, like opening an app, a link, or a phone number, or running a Home Assistant action
 - Weather for a place you pick, your next events, battery, and alarm
 - Colors from your wallpaper and dark mode

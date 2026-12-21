@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Also the initial layout: shows the widget is loading. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_message"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_placeholder_background"
+    android:contentDescription="@string/widget_loading">
+
+    <ImageView
+        android:id="@+id/widget_message_icon"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_widgets_rounded"
+        android:tint="@color/widget_primary" />
+</FrameLayout>

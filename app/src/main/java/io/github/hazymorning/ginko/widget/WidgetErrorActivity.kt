@@ -47,7 +47,14 @@ class WidgetErrorActivity : ComponentActivity() {
                             }
                             if (templateId != null) {
                                 TextButton(onClick = {
-                                    open(MainActivity.editorIntent(this@WidgetErrorActivity, templateId, message))
+                                    open(
+                                        MainActivity.editorIntent(
+                                            this@WidgetErrorActivity,
+                                            templateId,
+                                            message,
+                                            widgetId,
+                                        ),
+                                    )
                                 }) { Text(stringResource(R.string.widget_error_edit)) }
                             }
                         }

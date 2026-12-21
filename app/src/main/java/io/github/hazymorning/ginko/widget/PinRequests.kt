@@ -49,6 +49,8 @@ class PinRequests(
         if (widgets.record(widgetId) != null) return true
         val source = templates.source(templateId) ?: return false
         widgets.bind(widgetId, templateId, TemplateFeatures.of(source).needsPeriodicUpdates)
+        // Replaces "Tap to set up" from an update that came before the binding.
+        AppWidgetManager.getInstance(context).updateAppWidget(widgetId, WidgetViews.loading(context))
         RenderWorker.enqueue(context, intArrayOf(widgetId), force = true)
         scheduler.reconcile()
         return true

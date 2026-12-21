@@ -100,21 +100,26 @@ body {
 
   [data-layout="tiny"] { grid-template: "time" 1fr / 1fr; }
   [data-layout="bar"] { grid-template: "time date" 1fr / minmax(0, 1fr) auto; column-gap: 16px; }
-  [data-layout="bar"] .date, [data-layout="dock"] .date { align-self: center; font-size: var(--label); line-height: 1.15; }
+  [data-layout="bar"] .date, [data-layout="stack"] .date, [data-layout="dock"] .date { align-self: center; font-size: var(--label); line-height: 1.15; }
   [data-layout="bar"] .date { text-align: right; }
+  [data-layout="dock"] .date { justify-self: start; max-width: 100%; }
   [data-layout="dock"] .date small { margin-top: 2px; }
-  [data-w="2"] [data-layout="bar"] { grid-template: "time" auto "date" auto / 1fr; align-content: center; justify-items: center; row-gap: 5px; }
-  [data-w="2"] [data-layout="bar"] .date { text-align: center; text-box: trim-both cap alphabetic; overflow: visible; }
-  [data-layout="dock"] { grid-template: "time date . apps" 1fr / auto auto minmax(0, 1fr) auto; column-gap: 16px; }
-  [data-layout="dock"] .apps { align-items: center; gap: 0; margin: -8px -8px -8px 0; }
-  [data-layout="dock"] .app { --size: 40px; padding: 4px; }
-  [data-layout="column"] { padding-block: 16px; grid-template: "time" 1fr "date" auto "info" auto / 1fr; }
-  [data-layout="column"] .date { text-align: center; font-size: var(--label); }
-  [data-layout="column"] .info { align-items: center; gap: 8px; font-size: var(--label); }
+  [data-layout="stack"] { grid-template: "time" auto "date" auto / 1fr; align-content: center; justify-items: center; row-gap: 5px; }
+  [data-layout="stack"] .date { text-align: center; text-box: trim-both cap alphabetic; overflow: visible; }
+  [data-layout="dock"] { grid-template: "time date apps" minmax(0, 1fr) / auto minmax(0, 1fr) auto; column-gap: 16px; }
+  [data-layout="dock"] .apps { align-self: center; gap: 0; margin-right: -8px; }
+  [data-layout="dock"] .app { --size: min(40px, 100cqh - 24px); padding: 4px; }
+  [data-layout="column"] { padding-block: 16px; grid-template: "time" 1fr "date" auto "info" auto / 1fr; row-gap: 0; }
+  [data-layout="column"] .date { margin-top: 10px; text-align: center; font-size: var(--label); white-space: normal; }
+  [data-layout="column"] .info { margin-top: 10px; align-items: center; gap: 8px; font-size: var(--label); }
   [data-layout="column"] .info .icon, [data-layout="column"] .info .ring { font-size: 16px; }
   [data-layout="column"] .info li { gap: 4px; }
+  [data-layout="column"] .info.stacked { gap: 10px; }
+  [data-layout="column"] .info.stacked li { flex-direction: column; white-space: normal; text-align: center; }
   [data-layout="square"] { grid-template: "date" auto "time" minmax(0, 1fr) "apps" auto / 1fr; gap: 8px; }
   [data-layout="wide"] { grid-template: "date info" auto "time info" minmax(0, 1fr) "apps apps" auto / minmax(0, 1fr) auto; gap: 8px 16px; }
+  [data-layout="square"]:not(:has(.apps)) { grid-template: "date" auto "time" minmax(0, 1fr) / 1fr; }
+  [data-layout="wide"]:not(:has(.apps)) { grid-template: "date info" auto "time info" minmax(0, 1fr) / minmax(0, 1fr) auto; }
   [data-layout="wide"] .info { align-self: center; }
   [data-layout="tall"] { grid-template: "date" auto "time" minmax(0, 1fr) "info" auto "apps" auto / 1fr; gap: 12px; }
   [data-layout="large"], [data-layout="poster"] { grid-template: "date" auto "time" minmax(0, 1fr) "info" auto "apps" auto / 1fr; gap: 16px; }
@@ -230,35 +235,54 @@ function fitSize(element, width, height, lines = 1, gap = 0.18) {
   return Math.max(8, size);
 }
 const content = document.getElementById('content');
-const layout =
-  HC === 1 ? (WC === 1 ? 'tiny' : WC < 4 ? 'bar' : 'dock')
+let layout =
+  HC === 1 ? (WC === 1 ? 'tiny' : WC === 2 && VH >= 64 ? 'stack' : WC < 4 ? 'bar' : 'dock')
   : WC === 1 ? 'column'
   : HC === 2 ? (WC === 2 ? 'square' : 'wide')
   : WC === 2 ? 'tall'
   : HC === 3 ? 'large' : 'poster';
 content.dataset.layout = layout;
 const shows = (area) => ({
-  tiny: ['time'], bar: ['time', 'date'], dock: ['time', 'date', 'apps'], column: HC >= 3 ? ['time', 'date', 'info'] : ['time', 'date'],
+  tiny: ['time'], bar: ['time', 'date'], stack: ['time', 'date'], dock: ['time', 'date', 'apps'],
+  column: HC >= 3 ? ['time', 'date', 'info'] : ['time', 'date'],
   square: ['date', 'time', 'apps'], wide: ['date', 'time', 'info', 'apps'], tall: ['date', 'time', 'info', 'apps'],
   large: ['date', 'time', 'info', 'apps'], poster: ['date', 'time', 'info', 'apps'],
 })[layout].includes(area);
 for (const id of ['date', 'info', 'apps']) if (!shows(id)) document.getElementById(id).remove();
 
 const date = document.getElementById('date');
-if (date) {
-  const short = layout === 'square' || layout === 'tall' || layout === 'column' || (layout === 'wide' && WC === 3) || layout === 'bar';
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: short ? 'short' : 'long' }).format(now);
-  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: layout === 'column' ? undefined : (layout === 'bar' && WC === 2) || layout === 'dock' ? 'short' : 'long' }).format(now);
-  if (layout === 'dock') {
+let dateForm = [
+  layout === 'large' || layout === 'poster' || layout === 'dock' || (layout === 'wide' && WC === 4) ? 'long' : 'short',
+  layout === 'column' ? undefined : (layout === 'bar' && WC === 2) || layout === 'stack' || layout === 'dock' ? 'short' : 'long',
+];
+let twoLines = layout === 'dock';
+const shorter = ([weekday, month]) =>
+  month === 'long' ? [weekday, 'short'] : weekday === 'long' ? ['short', month] : month ? ['short', undefined] : null;
+const showDate = ([weekday, month]) => {
+  const parts = [new Intl.DateTimeFormat(locale, { weekday }).format(now), new Intl.DateTimeFormat(locale, { day: 'numeric', month }).format(now)]
+    .map((part) => (month ? part : part.replace('.', '')));
+  if (twoLines) {
     date.innerHTML = '<span></span><small></small>';
-    text(date.firstChild, weekday);
-    text(date.lastChild, day);
-  } else if (layout === 'column') {
-    text(date, weekday.replace('.', '') + ' ' + day.replace('.', ''));
+    text(date.firstChild, parts[0]);
+    text(date.lastChild, parts[1]);
   } else {
-    text(date, weekday + ', ' + day);
+    text(date, parts.join(month ? ', ' : ' '));
   }
-}
+};
+if (date) showDate(dateForm);
+const fitDate = () => {
+  if (!date || !date.isConnected) return;
+  date.style.justifySelf = 'stretch';
+  const space = date.getBoundingClientRect().width;
+  date.style.removeProperty('justify-self');
+  const range = document.createRange();
+  const width = () => { range.selectNodeContents(date); return range.getBoundingClientRect().width; };
+  while (width() > space && shorter(dateForm)) {
+    dateForm = shorter(dateForm);
+    showDate(dateForm);
+  }
+  if (width() > space) date.remove();
+};
 
 const info = document.getElementById('info');
 const wideInfo = layout === 'large' || layout === 'poster';
@@ -302,7 +326,7 @@ if (info) {
     const number = minus(new Intl.NumberFormat(locale, { minimumFractionDigits: degrees ? 1 : 0, maximumFractionDigits: 1 }).format(value));
     const icon = { temperature: 'device_thermostat', humidity: 'water_drop' }[sensor.kind] || 'sensors';
     room.innerHTML = svg(icon) + '<span></span>';
-    text(room.lastChild, degrees ? number + '°' : number + (sensor.unit ? ' ' + sensor.unit : ''));
+    text(room.lastChild, degrees ? number + '°' : number + (sensor.unit ? '\u200B\u202F' + sensor.unit : ''));
     const name = (sensor.name || '').replace(/\b(temperatur|temperature|luftfeuchtigkeit|humidity|sensor)\b/gi, '').trim();
     if (wideInfo && name) room.append(make('span', 'extra', name));
     room.hidden = false;
@@ -331,6 +355,9 @@ if (apps) {
 }
 
 fonts.then(() => {
+  while (apps && apps.children.length > 1 && apps.lastElementChild.getBoundingClientRect().right > apps.getBoundingClientRect().right + 0.5) {
+    apps.lastElementChild.remove();
+  }
   if (!info || !wideInfo) return;
   const extras = [...info.querySelectorAll('.extra')];
   while (info.scrollWidth > info.clientWidth + 0.5 && extras.length) extras.pop().remove();
@@ -340,21 +367,80 @@ fonts.then(() => {
 
 const time = document.getElementById('time');
 const [hours, minutes] = clock.format(now).split(':');
+// Apps, info rows and, in a column, the date give way before the time gets smaller than this.
+const LEAST = 19 / CAP;
 fonts.then(() => {
-  const box = time.getBoundingClientRect();
+  let box = time.getBoundingClientRect();
   const single = () => { time.innerHTML = '<span></span>'; time.firstChild.append(hours, make('span', 'colon', ':'), minutes); };
-  if ((layout === 'bar' && WC === 2) || layout === 'dock') {
+  const stacked = () => { time.innerHTML = '<span></span><span></span>'; text(time.firstChild, hours); text(time.lastChild, minutes); };
+  if (layout === 'stack' || layout === 'dock') {
     single();
-    time.style.fontSize = ((layout === 'dock' ? 24 : 19) / CAP).toFixed(1) + 'px';
+    time.style.fontSize = (layout === 'dock' ? Math.min(24, box.height) / CAP : LEAST).toFixed(1) + 'px';
     time.style.alignItems = layout === 'dock' ? 'flex-start' : 'center';
+    if (twoLines && date.getBoundingClientRect().height > box.height) {
+      twoLines = false;
+      showDate(dateForm);
+    }
+    fitDate();
     return;
   }
-  const stacked = () => { time.innerHTML = '<span></span><span></span>'; text(time.firstChild, hours); text(time.lastChild, minutes); };
+  if (layout === 'bar') {
+    single();
+    time.style.fontSize = (Math.min(24, box.height) / CAP).toFixed(1) + 'px';
+    const fits = () => time.firstChild.getBoundingClientRect().width <= time.getBoundingClientRect().width;
+    while (!fits() && shorter(dateForm)) {
+      dateForm = shorter(dateForm);
+      showDate(dateForm);
+    }
+    if (!fits()) {
+      date.remove();
+      layout = 'tiny';
+      content.dataset.layout = layout;
+    }
+  }
+  const small = (lines) => {
+    box = time.getBoundingClientRect();
+    return fitSize(time, box.width, box.height, lines) < Math.min(LEAST, fitSize(time, box.width, Infinity, lines));
+  };
+  const rows = info ? [...info.children].filter((item) => !item.hidden) : [];
+  const optional = rows.filter((item) => !item.classList.contains('low')).reverse();
+  const range = document.createRange();
+  const overflows = (item) => { range.selectNodeContents(item); return range.getBoundingClientRect().width > info.getBoundingClientRect().width + 0.5; };
+  if (layout === 'square') {
+    single();
+    if (small(1)) apps.remove();
+  }
+  if (layout === 'wide') {
+    // Row icons have about 2 dp of blank space above and below.
+    const crowded = () => info.getBoundingClientRect().height > time.getBoundingClientRect().bottom - date.getBoundingClientRect().top + 4;
+    const narrow = () => fitSize(time, time.getBoundingClientRect().width, Infinity, 1) < LEAST;
+    single();
+    if (small(1) || crowded()) apps.remove();
+    while (optional.length && (crowded() || narrow())) optional.shift().remove();
+  }
+  if (layout === 'tall') optional.filter(overflows).forEach((item) => item.remove());
+  if (layout !== 'bar') fitDate();
+  if (layout === 'column') {
+    const arrange = () => {
+      if (!info) return;
+      info.classList.remove('stacked');
+      info.classList.toggle('stacked', rows.some(overflows));
+    };
+    arrange();
+    optional.filter(overflows).forEach((item) => item.remove());
+    stacked();
+    for (const item of [...optional, date]) {
+      arrange();
+      if (!small(2)) break;
+      item.remove();
+    }
+  }
+  box = time.getBoundingClientRect();
   single();
   const one = fitSize(time, box.width, box.height, 1);
   stacked();
   const two = fitSize(time, box.width, box.height, 2);
-  const useStacked = layout === 'tiny' || layout === 'column' || ((layout === 'poster' || layout === 'tall') && two > one * 1.15);
+  const useStacked = (layout === 'tiny' && two > one) || layout === 'column' || ((layout === 'poster' || layout === 'tall') && two > one * 1.15);
   if (useStacked) {
     time.classList.add('stacked');
     time.style.fontSize = two.toFixed(1) + 'px';

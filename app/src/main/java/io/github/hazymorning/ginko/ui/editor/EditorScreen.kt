@@ -1,6 +1,7 @@
 package io.github.hazymorning.ginko.ui.editor
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.pm.PackageManager
 import android.os.Build
@@ -87,24 +88,26 @@ import kotlinx.coroutines.launch
 fun EditorScreen(
     templateId: String,
     widgetError: String?,
+    widgetId: Int,
     laterWidgetError: String?,
-    onLaterWidgetErrorShown: () -> Unit,
+    onLaterWidgetShown: () -> Unit,
     onBack: () -> Unit,
+    laterWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
     canAddToHomeScreen: Boolean = false,
     viewModel: EditorViewModel =
-        viewModel(key = templateId, factory = EditorViewModel.factory(templateId, widgetError)),
+        viewModel(key = templateId, factory = EditorViewModel.factory(templateId, widgetError, widgetId)),
 ) {
-    LaunchedEffect(laterWidgetError) {
-        if (laterWidgetError != null) {
-            viewModel.showWidgetError(laterWidgetError)
-            onLaterWidgetErrorShown()
-        }
+    // Opened again from a widget while this editor is open.
+    LaunchedEffect(laterWidgetError, laterWidgetId) {
+        if (laterWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) viewModel.openFor(laterWidgetId)
+        if (laterWidgetError != null) viewModel.showWidgetError(laterWidgetError)
+        if (laterWidgetError != null || laterWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) onLaterWidgetShown()
     }
     LaunchedEffect(viewModel.closeRequested) {
         if (viewModel.closeRequested) onBack()
     }
     LifecycleResumeEffect(viewModel) {
-        viewModel.reloadIfUnchanged()
+        viewModel.refresh()
         onPauseOrDispose {}
     }
     val snackbar = remember { SnackbarHostState() }
@@ -246,11 +249,14 @@ fun EditorScreen(
                         sizes = viewModel.sizes,
                         selected = viewModel.size,
                         onSelect = viewModel::selectSize,
+                        landscape = viewModel.landscape,
+                        onLandscapeChange = viewModel::selectLandscape,
                         dark = viewModel.previewDark.takeIf { viewModel.themed },
                         onDarkChange = { viewModel.togglePreviewDark() },
                         onTap = { x, y -> showTarget(viewModel.targetAt(x, y)) },
                         onEditHotspot = { index -> showTarget(viewModel.targetOfHotspot(index)) },
                         highlight = target?.bounds,
+                        typing = typing,
                         reachesBottom = largePreview,
                         modifier =
                             Modifier

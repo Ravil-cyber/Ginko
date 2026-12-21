@@ -53,7 +53,12 @@ body {
 }
 .chip span { display: flex; align-items: center; gap: 4px; }
 .chip .icon { font-size: 16px; }
-.chip i { width: 1px; height: 12px; background: currentColor; opacity: 0.3; }
+.chip i { flex: none; width: 1px; height: 12px; background: currentColor; opacity: 0.3; }
+.chip em { min-width: 0; font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+.chip.tight .icon { display: none; }
+.head.alert { padding-left: 0; }
+.head.alert .title { display: none; }
+.head.alert .chip { flex: 1 1 auto; min-width: 0; background: var(--alert-tile); color: var(--alert); }
 
 .card { background: var(--tile); border-radius: var(--inner); }
 .status { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
@@ -81,8 +86,8 @@ body {
 
 .rooms { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .rooms-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding-left: 4px; }
-.rooms-head > b { min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rooms-head > b.alert { color: var(--alert); }
+.rooms-head > b { flex: none; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rooms-head > b.alert { flex: 0 1 auto; color: var(--alert); }
 .rooms-head > span { padding-right: 4px; font-size: 12px; font-weight: 500; color: var(--ink-soft); white-space: nowrap; }
 .grid { flex: 1 1 auto; min-height: 0; display: grid; gap: var(--gap); }
 .room {
@@ -99,11 +104,13 @@ body {
   font-size: 12px; font-weight: 600; line-height: 1.15; overflow-wrap: break-word; hyphens: manual;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.room b.line { white-space: nowrap; text-overflow: ellipsis; }
 
 .media { flex: none; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 2px 0 16px; box-sizing: border-box; border-radius: var(--inner); background: var(--tile); }
 .media.playing { background: var(--media); color: var(--on-media); }
 .media > .icon { font-size: 20px; color: var(--accent); }
 .media.playing > .icon { color: inherit; }
+.media.tight > .icon { display: none; }
 .media .text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .media b, .action b { font-size: 14px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .media small, .action small { font-size: 12px; font-weight: 500; line-height: 1.15; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -120,12 +127,13 @@ body {
   border-radius: var(--inner); background: var(--tile); color: var(--ink);
 }
 .action:empty { display: none; }
+.dock.tight .action > .icon, .rooms-head.tight .action > .icon { display: none; }
 .action.on { background: var(--on); color: var(--on-ink); }
 .action .icon { font-size: 20px; color: var(--accent); }
 .action.on .icon { color: inherit; }
 .action > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .action.pill {
-  flex: none; height: 48px; margin: -8px -8px -8px 0; padding: 0 12px; border: 8px solid transparent; background-clip: padding-box;
+  flex: 0 1 auto; height: 48px; margin: -8px -8px -8px 0; padding: 0 12px; border: 8px solid transparent; background-clip: padding-box;
   border-radius: 24px; gap: 4px; background-color: var(--tile);
 }
 .action.pill.on { background-color: var(--on); }
@@ -134,19 +142,23 @@ body {
 
 [data-mode="compact"] .content { gap: 12px; }
 [data-mode="large"] .content, [data-mode="tall"] .content { gap: 16px; }
+[data-mode="narrow"] .content, [data-mode="wide"] .content { justify-content: space-between; }
 
 .brief { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
-.brief > span { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.brief > span { display: flex; align-items: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
 .brief .icon { font-size: 16px; color: var(--accent); }
 .brief small { font-size: 12px; font-weight: 500; line-height: 1.15; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brief small.alert { color: var(--alert); font-weight: 600; }
 
 [data-mode="narrow"] .head { padding: 0; }
 [data-mode="narrow"] .title { display: none; }
-[data-mode="narrow"] .chip { flex: 1 1 auto; }
+[data-mode="narrow"] .chip { flex: 1 1 auto; min-width: 0; }
 [data-mode="narrow"] .status { padding: 0 12px; }
-[data-mode="narrow"] .row { font-size: 12px; }
+[data-mode="narrow"] .row { min-height: 32px; font-size: 12px; }
 [data-mode="narrow"] .row .icon { display: none; }
+[data-mode="narrow"] .status.tight .row { gap: 8px; }
+[data-mode="narrow"] .status.tight .row:not(.notice) .icon { display: block; }
+[data-mode="narrow"] .status.tight .row:not(.notice) em { display: none; }
 [data-mode="narrow"] .dock { grid-auto-flow: row; }
 [data-mode="narrow"] .action, [data-mode="wide"] .action { height: 48px; }
 [data-mode="narrow"] .action { padding: 0 12px; }
@@ -173,7 +185,7 @@ body {
 [data-mode="column"] .brief small { font-size: 11px; }
 [data-mode="column"] .rooms { gap: 0; }
 [data-mode="column"] .room { align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; text-align: center; }
-[data-mode="column"] .room b { font-size: 11px; }
+[data-mode="column"] .room b { max-width: calc(100% + 4px); font-size: 11px; line-height: 13px; overflow-wrap: normal; text-overflow: ellipsis; }
 
 .message {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -183,9 +195,9 @@ body {
 .message > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .message strong { font-size: 16px; font-weight: 600; }
 .message span { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
-[data-h="1"] .message { flex-direction: row; gap: 12px; text-align: left; }
-[data-h="1"] .message > div { align-items: flex-start; }
-[data-w="1"] .message strong { font-size: 12px; }
+[data-h="1"]:not([data-w="1"]) .message { flex-direction: row; gap: 12px; text-align: left; }
+[data-h="1"]:not([data-w="1"]) .message > div { align-items: flex-start; }
+[data-w="1"] .message strong, .message.small strong { font-size: 12px; }
 [data-w="1"] .message span { display: none; }
 </style>
 </head>
@@ -306,7 +318,7 @@ const icon = (name) => `<svg class="icon" viewBox="0 -960 960 960" aria-hidden="
 
 const TEXTS = {
   en: {
-    home: 'Home', atHome: 'At home', away: 'Away', rooms: 'Rooms', lights: 'Lights', allLights: 'All lights', music: 'Music',
+    home: 'Home', atHome: 'At home', away: 'Away', rooms: 'Rooms', lights: 'Lights', allLights: 'All lights', all: 'All', music: 'Music',
     windows: 'Windows', doors: 'Doors', openings: 'Windows & doors', outside: 'Outside', status: 'Status',
     on: 'On', off: 'Off', open: 'Open', closed: 'Closed', allOff: 'All off', allClosed: 'All closed', backOn: 'Turn back on',
     playing: 'Playing', paused: 'Paused', unreachable: 'Unreachable', offline: 'Offline', unlocked: 'Unlocked', alarm: 'Alarm',
@@ -319,7 +331,7 @@ const TEXTS = {
     runScene: (name) => `Scene ${name}`, runScript: (name) => `Run ${name}`, openClose: (name) => `Open or close ${name}`,
   },
   de: {
-    home: 'Zuhause', atHome: 'Zuhause', away: 'Abwesend', rooms: 'Räume', lights: 'Lichter', allLights: 'Alle Lichter', music: 'Musik',
+    home: 'Zuhause', atHome: 'Zuhause', away: 'Abwesend', rooms: 'Räume', lights: 'Lichter', allLights: 'Alle Lichter', all: 'Alle', music: 'Musik',
     windows: 'Fenster', doors: 'Türen', openings: 'Fenster & Türen', outside: 'Draußen', status: 'Status',
     on: 'An', off: 'Aus', open: 'Offen', closed: 'Zu', allOff: 'Alle aus', allClosed: 'Alle zu', backOn: 'Wieder an',
     playing: 'Spielt', paused: 'Pausiert', unreachable: 'Nicht erreichbar', offline: 'Offline', unlocked: 'Nicht abgeschlossen', alarm: 'Alarm',
@@ -338,7 +350,8 @@ document.documentElement.lang = widget.locale || 'en';
 const VW = widget.width, VH = widget.height;
 const WC = VW < 110 ? 1 : VW < 220 ? 2 : VW < 300 ? 3 : 4;
 const HC = VH < 100 ? 1 : VH < 230 ? 2 : VH < 300 ? 3 : VH < 400 ? 4 : 5;
-const MODE = WC === 1 ? (HC === 1 ? 'mini' : 'column') : HC === 1 ? 'row' : WC === 2 ? 'narrow'
+// Below 112 dp high the header and the buttons do not fit above each other, and below 128 dp wide their texts do not fit.
+const MODE = VW < 128 ? (VH < 112 ? 'mini' : 'column') : VH < 112 ? 'row' : WC === 2 ? 'narrow'
   : HC === 2 ? 'wide' : HC === 3 ? 'compact' : HC === 4 ? 'large' : 'tall';
 Object.assign(document.documentElement.dataset, { w: WC, h: HC, mode: MODE });
 
@@ -504,7 +517,7 @@ function statusItems(m, wide) {
   }
   items.push({
     icon: m.lightsOn ? 'lightbulb' : 'lightbulb_off', label: T.lights, value: lightsValue(m, wide), quiet: !m.lightsOn,
-    short: wide && m.roomsOn.length > 1 ? T.roomsOn(m.roomsOn.length) : null,
+    short: m.roomsOn.length > 1 ? (wide ? T.roomsOn(m.roomsOn.length) : T.countOn(m.roomsOn.length)) : null,
   });
   if (m.contacts.length) {
     items.push({
@@ -624,6 +637,13 @@ function fitName(element) {
     : short.join(' ');
 }
 
+function fitNames(grid) {
+  for (const name of grid.querySelectorAll('.room b')) {
+    fitName(name);
+    if (name.scrollHeight > name.clientHeight + 1) name.classList.add('line');
+  }
+}
+
 function abbreviate(element) {
   if (!overflows(element)) return;
   element.textContent = element.textContent.split(' ').map((word) => {
@@ -657,7 +677,7 @@ function fitRooms(m) {
   grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
   grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
   grid.replaceChildren(...pickRooms(m.rooms, columns * rows).map((room) => roomTile(room, false)));
-  for (const name of grid.querySelectorAll('.room b')) fitName(name);
+  fitNames(grid);
 }
 
 function renderRooms(m, contactsShown) {
@@ -666,7 +686,7 @@ function renderRooms(m, contactsShown) {
   const warning = m.notice ? `${m.notice.label} · ${m.notice.value}` : !contactsShown && m.open.length ? openingsValue(m, 'sentence') : null;
   label.textContent = warning || T.rooms;
   label.classList.toggle('alert', Boolean(warning));
-  if (warning) label.dataset.short = m.notice ? noticeText(m.notice) : openingsValue(m, 'count');
+  if (warning) label.dataset.short = m.notice ? [noticeText(m.notice), m.notice.short].join('\n') : openingsValue(m, 'count');
   const button = $('all-lights');
   button.classList.add('pill');
   if (!m.lightsOn && !m.restore && !(button.dataset.entity && button.dataset.entity !== 'all')) {
@@ -688,7 +708,9 @@ function renderMedia(m) {
   bar.innerHTML = icon('music_note');
   const text = make('div', 'text');
   const state = on ? T.playing : T.paused;
-  text.append(make('b', '', player.title || shortName(player.name)), make('small', '', [state, player.area].filter(Boolean).join(' · ')));
+  const where = make('small', '', [state, player.area].filter(Boolean).join(' · '));
+  if (player.area) where.dataset.short = player.area;
+  text.append(make('b', '', player.title || shortName(player.name)), where);
   const button = make('div', 'play');
   button.innerHTML = icon(on ? 'pause' : 'play_arrow');
   act(button, 'ha:media_player.media_play_pause', player.id, T.playPause(shortName(player.name)));
@@ -713,6 +735,7 @@ function lightsAction(element, m) {
 function allLights(element, m, pill) {
   if (m.lightsOn) {
     fill(element, 'lightbulb', pill ? T.allOff : T.allLights, m.roomsOn.length ? T.roomsOn(m.roomsOn.length) : T.countOn(m.lightsOn), true);
+    if (m.roomsOn.length) element.querySelector('small').dataset.short = T.countOn(m.roomsOn.length);
   } else if (m.restore) {
     fill(element, 'undo', pill ? T.backOn : T.allLights, T.backOn, false);
   } else {
@@ -769,6 +792,7 @@ function renderBrief(m) {
   const climate = [m.inside !== null && degrees(m.inside), MODE === 'row' && m.humidity !== null && percent(m.humidity)].filter(Boolean);
   if (MODE !== 'mini') line.innerHTML = icon('home');
   line.append(climate.join(' · ') || (MODE === 'row' ? m.name : '–'));
+  if (climate.length > 1) line.dataset.short = climate[0];
   const alert = m.notice || m.open.length > 0;
   const note = make('small', alert ? 'alert' : 'num');
   if (alert) {
@@ -781,7 +805,8 @@ function renderBrief(m) {
     note.append(m.lightsOn ? T.countOn(m.roomsOn.length || m.lightsOn) : T.off);
   } else if (MODE === 'row') {
     note.textContent = lightsValue(m, true);
-    if (m.roomsOn.length > 1) note.dataset.short = T.roomsOn(m.roomsOn.length);
+    if (m.roomsOn.length > 1) note.dataset.short = [T.roomsOn(m.roomsOn.length), T.countOn(m.roomsOn.length)].join('\n');
+    else if (!m.lightsOn) note.dataset.short = T.off;
   }
   brief.append(line);
   if (note.textContent) brief.append(note);
@@ -792,7 +817,9 @@ function renderColumn(m) {
   $('rooms-head').hidden = true;
   const all = make('div', 'room' + (m.lightsOn ? ' on' : ''));
   all.innerHTML = icon(m.lightsOn ? 'lightbulb' : m.restore ? 'undo' : 'lightbulb_off');
-  all.append(make('b', '', T.allLights));
+  const name = make('b', '', T.allLights);
+  name.dataset.short = T.all;
+  all.append(name);
   lightsAction(all, m);
   const tiles = [all, ...m.rooms.map((room) => roomTile(room, true))];
   return () => {
@@ -800,32 +827,104 @@ function renderColumn(m) {
     const rows = Math.max(1, Math.floor((grid.clientHeight + 8) / (ROOM_MIN + 8)));
     grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
     grid.replaceChildren(...tiles.slice(0, rows));
-    for (const name of grid.querySelectorAll('.room b')) fitName(name);
+    fitNames(grid);
   };
 }
 
 function overflows(element) {
   const range = document.createRange();
   range.selectNodeContents(element);
-  return range.getBoundingClientRect().width > element.clientWidth + 0.5;
+  const style = getComputedStyle(element);
+  const inner = element.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+  return range.getBoundingClientRect().width > inner + 0.01;
+}
+
+function ease(tight, steps) {
+  for (const step of steps) {
+    if (!tight()) return;
+    step();
+  }
+}
+
+const crowded = (box) => () => [...box.querySelectorAll('b, small, em')].some(overflows);
+
+function shortForms(root) {
+  for (const element of root.querySelectorAll('[data-short]')) {
+    ease(() => overflows(element), element.dataset.short.split('\n').map((form) => () => { element.lastChild.textContent = form; }));
+  }
+}
+
+function fitCard(card, m) {
+  if (card.scrollHeight <= card.clientHeight) return;
+  card.hidden = true;
+  if (m.notice || m.open.length) renderWarning(m);
+}
+
+function fitCells(box, items) {
+  let cells = items;
+  shortForms(box);
+  while (!box.hidden && cells.length > 2 && crowded(box)()) {
+    const drop = cells.map((cell) => !cell.alert).lastIndexOf(true);
+    if (drop < 0) return;
+    cells = cells.filter((_, i) => i !== drop);
+    renderCells(box, cells);
+    shortForms(box);
+  }
+}
+
+function renderWarning(m) {
+  const notice = m.notice;
+  const chip = $('chip');
+  $('head').hidden = false;
+  $('head').classList.add('alert');
+  chip.hidden = false;
+  chip.innerHTML = icon(notice ? notice.icon : 'sensor_window');
+  const text = make('em', '', notice ? `${notice.label} · ${notice.value}` : openingsValue(m, 'sentence'));
+  text.dataset.short = notice ? [noticeText(notice), notice.short].join('\n') : openingsValue(m, 'count');
+  chip.append(text);
 }
 
 function shorten() {
-  for (const element of document.querySelectorAll('[data-short]')) {
-    if (overflows(element)) element.textContent = element.dataset.short;
-  }
+  const chip = $('chip');
+  const line = $('brief').firstElementChild;
+  ease(() => overflows($('title')), [() => { $('presence').hidden = true; }, () => chip.classList.add('tight'), () => { $('home-icon').hidden = true; }]);
+  if (MODE === 'column') ease(() => overflows(line), [() => line.firstElementChild.remove()]);
+  const boxes = [[$('media'), crowded($('media'))], [$('dock'), crowded($('dock'))], [$('rooms-head'), crowded($('rooms-head'))]];
+  if (MODE === 'narrow') boxes.push([chip, () => overflows(chip)]);
+  const icons = ([box, tight]) => {
+    box.classList.remove('tight');
+    box.classList.toggle('tight', tight());
+  };
+  boxes.forEach(icons);
+  shortForms(document);
+  // Shorter texts may leave room for the icons again.
+  boxes.forEach(icons);
+  if (MODE === 'narrow') ease(crowded($('status')), [() => $('status').classList.add('tight')]);
   for (const element of document.querySelectorAll('.action b')) abbreviate(element);
 }
 
-function message(symbol, title, detail, action, label) {
+function message(symbol, title, short, detail, action, label) {
   const content = $('content');
   const box = make('div', 'message');
   box.innerHTML = icon(symbol);
   const text = make('div');
-  text.append(make('strong', '', title), make('span', '', detail));
+  const heading = make('strong', '', WC === 1 ? short : title);
+  const note = make('span', '', detail);
+  text.append(heading, note);
   box.append(text);
   content.replaceChildren(box);
   act(content, action, null, label);
+  const steps = [() => { note.hidden = true; }, () => { heading.textContent = short; }, () => box.classList.add('small'), () => { text.hidden = true; }];
+  // 6 dp to the line boxes keeps the letters 8 dp from the edge.
+  const close = () => {
+    const edge = box.getBoundingClientRect();
+    return [box.firstElementChild, text].some((part) => {
+      const r = part.getBoundingClientRect();
+      return Math.min(r.left - edge.left, r.top - edge.top, edge.right - r.right, edge.bottom - r.bottom) < 6;
+    });
+  };
+  document.fonts.load('600 16px "Google Sans Flex"').catch(() => null).then(() => ease(close, steps));
 }
 
 function render(ha) {
@@ -845,10 +944,13 @@ function render(ha) {
     const items = statusItems(m, false);
     renderStatus(HC === 2 ? items.filter((item) => item.label !== T.lights).slice(0, 1) : items.slice(0, HC === 5 ? 4 : 3));
     renderDock(m, HC >= 4);
+    later.push(() => fitCard($('status'), m));
   } else if (MODE === 'wide') {
     renderHead(m, false);
-    renderCells($('strip'), statusItems(m, false).slice(0, 3));
+    const cells = statusItems(m, false).slice(0, 3);
+    renderCells($('strip'), cells);
     renderDock(m, WC >= 4);
+    later.push(() => fitCard($('strip'), m), () => fitCells($('strip'), cells));
   } else if (MODE === 'compact' || !m.rooms.length) {
     renderHead(m, MODE !== 'compact');
     renderStatus(statusItems(m, WC >= 4).slice(0, 4));
@@ -874,7 +976,7 @@ if (widget.homeAssistant) {
     console.warn('Home Assistant data unreadable: ' + error.message);
   }
 }
-if (!ha) message('link_off', WC === 1 ? 'Home Assistant' : T.connect, T.tapToConnect, 'url:ginko://settings', T.connect);
+if (!ha) message('link_off', T.connect, 'Home Assistant', T.tapToConnect, 'url:ginko://settings', T.connect);
 else render(ha);
 </script>
 </body>

@@ -3,10 +3,11 @@ package io.github.hazymorning.ginko.ui.editor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -22,9 +23,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CheckableDropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +41,11 @@ import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,17 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.hazymorning.ginko.R
 import io.github.hazymorning.ginko.render.PageMessage
 import io.github.hazymorning.ginko.render.PxRect
-import io.github.hazymorning.ginko.render.WidgetSize
 import io.github.hazymorning.ginko.ui.common.DelayedLoader
 import io.github.hazymorning.ginko.ui.common.Group
 import io.github.hazymorning.ginko.ui.common.GroupItem
@@ -62,49 +78,74 @@ import io.github.hazymorning.ginko.ui.theme.AppColors
 import io.github.hazymorning.ginko.widget.Hotspot
 import io.github.hazymorning.ginko.widget.ParsedAction
 import io.github.hazymorning.ginko.widget.WidgetAction
+import kotlin.math.roundToInt
 
 @Composable
 fun PreviewPane(
     state: PreviewState,
     rendering: Boolean,
-    sizes: List<WidgetSize>,
-    selected: WidgetSize,
-    onSelect: (WidgetSize) -> Unit,
+    sizes: List<PreviewSize>,
+    selected: PreviewSize?,
+    onSelect: (PreviewSize) -> Unit,
+    landscape: Boolean?,
+    onLandscapeChange: (Boolean) -> Unit,
     dark: Boolean?,
     onDarkChange: (Boolean) -> Unit,
     onTap: (x: Int, y: Int) -> Unit,
     onEditHotspot: (Int) -> Unit,
     highlight: PxRect?,
+    typing: Boolean,
     reachesBottom: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        // Overscroll stretch would hide the wallpaper window.
-        modifier.verticalScroll(rememberScrollState(), overscrollEffect = null),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        PreviewWindow(state, rendering, selected, highlight, onTap, Modifier.padding(horizontal = 16.dp))
-        Controls(sizes, selected, onSelect, dark, onDarkChange)
-        when (state) {
-            PreviewState.Waiting, PreviewState.NeedsHomeAssistant, PreviewState.NeedsPermission -> {}
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        var controlsHeight by remember { mutableStateOf(CONTROLS_HEIGHT) }
+        val noteLine = with(density) { MaterialTheme.typography.bodyMedium.lineHeight.toDp() }
+        // Keeps the controls and the first line of the first note in view, and while typing the whole window.
+        val windowLimit =
+            when {
+                reachesBottom -> Dp.Infinity
+                typing -> maxHeight
+                else -> (maxHeight - (SPACING + controlsHeight + SPACING + noteLine)).coerceAtLeast(WINDOW_MIN_LIMIT)
+            }
+        Column(
+            // Overscroll stretch would hide the wallpaper window.
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null),
+            verticalArrangement = Arrangement.spacedBy(SPACING),
+        ) {
+            PreviewWindow(state, rendering, highlight, onTap, windowLimit, Modifier.padding(horizontal = 16.dp))
+            Controls(
+                sizes,
+                selected,
+                onSelect,
+                landscape,
+                onLandscapeChange,
+                dark,
+                onDarkChange,
+                Modifier.onSizeChanged { controlsHeight = with(density) { it.height.toDp() } },
+            )
+            when (state) {
+                PreviewState.Waiting, PreviewState.NeedsHomeAssistant, PreviewState.NeedsPermission -> {}
 
-            is PreviewState.Failed -> {
-                Notes {
-                    Note(R.drawable.ic_error_circle, state.error, MaterialTheme.colorScheme.error)
-                    Messages(state.messages)
+                is PreviewState.Failed -> {
+                    Notes {
+                        Note(R.drawable.ic_error_circle, state.error, MaterialTheme.colorScheme.error)
+                        Messages(state.messages)
+                    }
+                }
+
+                is PreviewState.Rendered -> {
+                    Notes {
+                        state.warnings.forEach { Note(R.drawable.ic_warning, it, MaterialTheme.colorScheme.tertiary) }
+                        Note(R.drawable.ic_touch_app, stringResource(R.string.preview_tap_hint))
+                        Messages(state.messages)
+                    }
+                    Hotspots(state.hotspots, onEditHotspot)
                 }
             }
-
-            is PreviewState.Rendered -> {
-                Notes {
-                    Note(R.drawable.ic_touch_app, stringResource(R.string.preview_tap_hint))
-                    state.warnings.forEach { Note(R.drawable.ic_warning, it, MaterialTheme.colorScheme.tertiary) }
-                    Messages(state.messages)
-                }
-                Hotspots(state.hotspots, onEditHotspot)
-            }
+            Spacer(if (reachesBottom) Modifier.navigationBarsPadding().height(TOOLBAR_SPACE) else Modifier.height(8.dp))
         }
-        Spacer(if (reachesBottom) Modifier.navigationBarsPadding().height(TOOLBAR_SPACE) else Modifier.height(8.dp))
     }
 }
 
@@ -112,16 +153,16 @@ fun PreviewPane(
 private fun PreviewWindow(
     state: PreviewState,
     rendering: Boolean,
-    size: WidgetSize,
     highlight: PxRect?,
     onTap: (x: Int, y: Int) -> Unit,
+    maxHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(28.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = WINDOW_MIN_HEIGHT)
+            .heightIn(min = minOf(WINDOW_MIN_HEIGHT, maxHeight), max = maxHeight)
             .wallpaperWindow(shape)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
@@ -144,7 +185,7 @@ private fun PreviewWindow(
                 stringResource(R.string.thumbnail_failed),
             )
 
-            is PreviewState.Rendered -> Rendered(state, size, highlight, onTap)
+            is PreviewState.Rendered -> Rendered(state, highlight, onTap)
         }
         if (rendering && state !is PreviewState.Waiting) {
             DelayedLoader(Modifier.align(Alignment.TopEnd), size = CORNER_LOADER_SIZE)
@@ -152,19 +193,14 @@ private fun PreviewWindow(
     }
 }
 
+/** At the size it was rendered at, real size where it fits, else scaled down. */
 @Composable
-private fun Rendered(
-    state: PreviewState.Rendered,
-    size: WidgetSize,
-    highlight: PxRect?,
-    onTap: (x: Int, y: Int) -> Unit,
-) {
+private fun Rendered(state: PreviewState.Rendered, highlight: PxRect?, onTap: (x: Int, y: Int) -> Unit) {
     val outline = MaterialTheme.colorScheme.primary
     Box(
         Modifier
-            .widthIn(max = size.widthDp.dp)
-            .fillMaxWidth()
-            .aspectRatio(size.widthDp / size.heightDp)
+            .widthIn(max = state.size.widthDp.dp)
+            .aspectRatio(state.size.widthDp / state.size.heightDp)
             .pointerInput(state) {
                 detectTapGestures { offset ->
                     val scale = this.size.width.toFloat() / state.bitmap.width
@@ -203,33 +239,30 @@ private fun Rendered(
 
 @Composable
 private fun Controls(
-    sizes: List<WidgetSize>,
-    selected: WidgetSize,
-    onSelect: (WidgetSize) -> Unit,
+    sizes: List<PreviewSize>,
+    selected: PreviewSize?,
+    onSelect: (PreviewSize) -> Unit,
+    landscape: Boolean?,
+    onLandscapeChange: (Boolean) -> Unit,
     dark: Boolean?,
     onDarkChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    // The theme buttons stay at the end, below the size where both don't fit, as with large text.
+    FlowRow(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            sizes.forEachIndexed { index, size ->
-                ToggleButton(
-                    checked = size == selected,
-                    onCheckedChange = { onSelect(size) },
-                    shapes = connectedShapes(index, sizes.size),
-                    colors = connectedColors(),
-                    modifier = Modifier.semantics { role = Role.RadioButton },
-                ) {
-                    Text(stringResource(R.string.preview_size, size.widthDp.toInt(), size.heightDp.toInt()))
-                }
-            }
-        }
+        if (selected != null) SizeMenu(sizes, selected, onSelect, landscape, onLandscapeChange)
         if (dark != null) {
             val themes = listOf(false to R.drawable.ic_light_mode, true to R.drawable.ic_dark_mode)
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement =
+                    Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween, Alignment.End),
+            ) {
                 themes.forEachIndexed { index, (value, icon) ->
                     val label = stringResource(if (value) R.string.preview_dark else R.string.preview_light)
                     ToggleButton(
@@ -253,6 +286,110 @@ private fun Controls(
             }
         }
     }
+}
+
+@Composable
+private fun SizeMenu(
+    sizes: List<PreviewSize>,
+    selected: PreviewSize,
+    onSelect: (PreviewSize) -> Unit,
+    landscape: Boolean?,
+    onLandscapeChange: (Boolean) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Box {
+        Button(
+            onClick = { expanded = true },
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = AppColors.raised,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasEndIcon = true),
+            modifier = Modifier.semantics { role = Role.DropdownList },
+        ) {
+            val cells = if (landscape == true) R.string.preview_cells_landscape else R.string.preview_cells
+            Text(
+                listOfNotNull(stringResource(cells, selected.columns, selected.rows), caption(selected))
+                    .joinToString(" · "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize),
+            )
+        }
+        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            // Only the chosen size stands out, in the color of the chosen theme button.
+            val itemColors =
+                MenuDefaults.selectableItemColors(
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            val check: @Composable () -> Unit = {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+            }
+            val groups = if (landscape == null) 1 else 2
+            // Scrolls where the sizes don't fit the screen, as in landscape or with large text.
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
+            ) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups), containerColor = AppColors.raised) {
+                    sizes.forEachIndexed { index, size ->
+                        SelectableDropdownMenuItem(
+                            selected = size == selected,
+                            onClick = {
+                                expanded = false
+                                onSelect(size)
+                            },
+                            text = { Text(stringResource(R.string.preview_cells, size.columns, size.rows)) },
+                            shapes = MenuDefaults.itemShape(index, sizes.size),
+                            colors = itemColors,
+                            selectedLeadingIcon = check,
+                            supportingText = {
+                                val dp =
+                                    stringResource(
+                                        R.string.preview_size_dp,
+                                        size.size.widthDp.roundToInt(),
+                                        size.size.heightDp.roundToInt(),
+                                    )
+                                Text(listOfNotNull(caption(size), dp).joinToString(" · "))
+                            },
+                        )
+                    }
+                }
+                if (landscape != null) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, groups), containerColor = AppColors.raised) {
+                        CheckableDropdownMenuItem(
+                            checked = landscape,
+                            onCheckedChange = {
+                                expanded = false
+                                onLandscapeChange(it)
+                            },
+                            text = { Text(stringResource(R.string.preview_landscape)) },
+                            shapes = MenuDefaults.itemShape(0, 1),
+                            colors = itemColors,
+                            checkedLeadingIcon = check,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun caption(size: PreviewSize): String? = when (size.kind) {
+    PreviewSize.Kind.THIS_WIDGET -> stringResource(R.string.preview_size_this)
+    PreviewSize.Kind.YOUR_WIDGET -> stringResource(R.string.preview_size_yours)
+    PreviewSize.Kind.NEW_WIDGET -> stringResource(R.string.preview_size_new)
+    PreviewSize.Kind.OTHER -> null
 }
 
 @Composable
@@ -322,6 +459,11 @@ private fun AreaNumber(number: Int) {
 }
 
 private val WINDOW_MIN_HEIGHT = 168.dp
+private val WINDOW_MIN_LIMIT = 120.dp
+private val SPACING = 16.dp
+
+/** Height of the controls until measured: one row of buttons. */
+private val CONTROLS_HEIGHT = 40.dp
 
 private val CORNER_LOADER_SIZE = 20.dp
 private val AREA_RADIUS = 6.dp

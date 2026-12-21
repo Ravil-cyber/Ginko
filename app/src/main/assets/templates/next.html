@@ -78,7 +78,7 @@ body {
   .next > * { grid-column: 1 / -1; }
   .next > .when, .next > .countdown { grid-column: 1; }
   .when { font-size: var(--body); font-weight: 600; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
-  .countdown { margin: 8px 0; white-space: nowrap; }
+  .countdown { margin: 8px 0 calc(8px + var(--descent, 0px)); white-space: nowrap; }
   .countdown span { display: block; width: max-content; text-box: trim-both cap alphabetic; }
   .title { font-size: var(--title); font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
     overflow: hidden; overflow-wrap: break-word; hyphens: auto; }
@@ -110,7 +110,7 @@ body {
   .chip { flex: 0 1 auto; min-width: 0; font-size: var(--label); font-weight: 600; padding: 6px 12px; border-radius: 16px; background: var(--control); color: var(--on-control);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .compact { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-width: 0; }
-  .compact .big { white-space: nowrap; }
+  .compact .big { white-space: nowrap; margin-bottom: var(--descent, 0px); }
   .compact .big span { display: block; width: max-content; text-box: trim-both cap alphabetic; }
   .compact small { font-size: var(--label); font-weight: 600; color: var(--accent); white-space: nowrap; }
   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -136,11 +136,12 @@ body {
   [data-layout="tiny"] { justify-content: center; }
   [data-layout="bar"] { flex-direction: row; align-items: center; gap: 12px; }
   [data-layout="bar"] .compact { flex: none; gap: 4px; align-items: flex-start; }
-  [data-layout="bar"] .compact small { text-box: trim-both cap alphabetic; }
+  [data-layout="bar"] .compact small, [data-layout="tiny"] .compact small { text-box: trim-both cap alphabetic; }
   [data-layout="bar"] .side { flex: 1 1 auto; min-width: 0; }
   [data-layout="bar"] .title { font-size: var(--body); line-height: 1.15; }
   [data-layout="bar"] .meta { font-size: var(--label); margin-top: 2px; }
   [data-layout="column"] { padding-block: 16px; justify-content: center; }
+  [data-layout="column"] > * { flex-shrink: 0; }
   [data-layout="column"] .title { font-size: var(--label); text-align: center; -webkit-line-clamp: 4; }
   [data-layout="column"] .meta { font-size: var(--label-small); text-align: center; }
   [data-layout="column"] .after { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); text-align: center; display: flex; flex-direction: column; gap: 4px; }
@@ -149,7 +150,7 @@ body {
   [data-layout="column"] .after .row-title { font-size: var(--label); white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
     [data-layout="square"] .meta { font-size: var(--label); }
       [data-layout="wide"] { flex-direction: row; gap: 16px; }
-  [data-layout="wide"] .head { flex: 1 1 auto; min-width: 0; }
+  [data-layout="wide"] .head { flex: 1 1 auto; min-width: 0; align-self: flex-start; }
   [data-layout="wide"] .side { flex: 0 0 38%; display: flex; flex-direction: column; justify-content: center; gap: 4px; border-left: 1px solid var(--hairline); padding-left: 16px; min-width: 0; }
   [data-layout="wide"] .side .label { font-size: var(--label); font-weight: 500; color: var(--ink-faint); }
   [data-layout="wide"] .side .row-time { font-size: var(--body); color: var(--accent); }
@@ -175,7 +176,8 @@ const ICONS = {
 };
 const VW = widget.width, VH = widget.height;
 const WC = VW < 110 ? 1 : VW < 220 ? 2 : VW < 300 ? 3 : 4;
-const HC = VH < 100 ? 1 : VH < 230 ? 2 : VH < 300 ? 3 : 4;
+// The two-row layouts need 120 dp for the countdown, the title and the time.
+const HC = VH < 120 ? 1 : VH < 230 ? 2 : VH < 300 ? 3 : 4;
 document.documentElement.dataset.w = WC;
 document.documentElement.dataset.h = HC;
 const locale = widget.locale;
@@ -187,7 +189,8 @@ const TEXTS = {
     showEvents: 'Show events', calendar: 'Calendar', tapToAllow: 'Tap to allow calendar access', allowCalendar: 'Allow calendar access',
     noEvents: 'No events', free: 'Free', nextDays: 'in the next 7 days', openCalendar: 'Open calendar',
     openEvent: (title) => `Open event: ${title}`, showOnMap: 'Show location on map', afterThat: 'After that',
-    nowUntil: (title, time) => `Now: ${title} · until ${time}`, openCalendarOn: (day) => `Open calendar on ${day}`,
+    nowUntil: (title, time) => `Now: ${title} · until ${time}`, until: (time, title) => `Until ${time} · ${title}`,
+    openCalendarOn: (day) => `Open calendar on ${day}`,
   },
   de: {
     noTitle: '(Kein Titel)', newEvent: 'Neuer Termin', now: 'Jetzt', allDay: 'Ganztägig', min: 'Min.', hr: 'Std.',
@@ -195,7 +198,8 @@ const TEXTS = {
     showEvents: 'Termine anzeigen', calendar: 'Kalender', tapToAllow: 'Zum Freigeben tippen', allowCalendar: 'Kalenderzugriff erlauben',
     noEvents: 'Keine Termine', free: 'Frei', nextDays: 'in den nächsten 7 Tagen', openCalendar: 'Kalender öffnen',
     openEvent: (title) => `Termin öffnen: ${title}`, showOnMap: 'Ort auf der Karte zeigen', afterThat: 'Danach',
-    nowUntil: (title, time) => `Jetzt: ${title} · bis ${time}`, openCalendarOn: (day) => `Kalender am ${day} öffnen`,
+    nowUntil: (title, time) => `Jetzt: ${title} · bis ${time}`, until: (time, title) => `Bis ${time} · ${title}`,
+    openCalendarOn: (day) => `Kalender am ${day} öffnen`,
   },
 };
 const T = TEXTS[String(locale || 'en').slice(0, 2).toLowerCase()] || TEXTS.en;
@@ -261,6 +265,11 @@ const dayName = (date, long = true) => {
   if (days === 1) return tomorrowName;
   return days < 7 && long ? weekdayLong.format(date) : shortDate.format(date);
 };
+const shortDay = (date) => {
+  const days = daysFromToday(date);
+  if (days === 0) return todayName;
+  return days < 7 ? weekdayShort.format(date).replace('.', '') : dayMonth.format(date);
+};
 const titleOf = (event) => (event.title && event.title.trim()) || T.noTitle;
 const minutesUntil = (date) => Math.round((date - now) / 60000);
 const action = (element, value, label) => {
@@ -283,29 +292,73 @@ function message(icon, title, short, detail, value, label, withAdd = false) {
     add.setAttribute('aria-label', T.newEvent);
     content.querySelector('.empty').append(add);
   }
+  fonts.then(fitMessage);
 }
 
-function wholePlaces() {
-  for (const meta of content.querySelectorAll('.meta[data-short]')) {
-    if (meta.scrollWidth > meta.clientWidth) meta.textContent = meta.dataset.short;
+function dropUntil(fits, parts) {
+  for (const part of parts) {
+    if (fits()) return;
+    if (typeof part === 'function') part();
+    else if (part) part.remove();
   }
 }
 
-function countdown(start) {
-  const minutes = minutesUntil(start);
-  if (daysFromToday(start) > 0) return dayName(start);
-  if (minutes < 1) return T.now;
-  if (minutes < 60) return T.inMinutes(minutes);
-  const hours = Math.floor(minutes / 60), rest = minutes % 60;
-  if (hours < 3 && rest > 0) return T.inHoursMinutes(hours, rest);
-  return T.inHours(Math.round(minutes / 60));
+function clampLines(element, over, least = 1) {
+  const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+  element.style.webkitLineClamp = Math.max(least, Math.floor((element.getBoundingClientRect().height - over) / lineHeight));
 }
-function compactCountdown(event) {
+
+function fitMessage() {
+  const box = content.querySelector('.empty');
+  const frame = box.getBoundingClientRect();
+  const [icon, words] = box.children;
+  const chip = box.querySelector('.chip');
+  const fits = () => [...box.children].every((part) => {
+    const r = part.getBoundingClientRect();
+    return !r.width || Math.min(r.left - frame.left, r.top - frame.top, frame.right - r.right, frame.bottom - r.bottom) >= 8;
+  });
+  const iconOnly = chip && (() => { chip.lastChild.remove(); chip.style.padding = '10px'; });
+  dropUntil(fits, [iconOnly, chip, words.lastElementChild, icon]);
+  if (!fits()) box.replaceChildren(icon);
+}
+
+const cut = (element) => element.scrollWidth > element.clientWidth;
+// Lists change all their labels at once, so that one list keeps one format.
+function shortWhereCut() {
+  for (const element of content.querySelectorAll(':not(.row) > [data-short]')) {
+    if (cut(element)) element.textContent = element.dataset.short;
+  }
+  const crowded = (row) => [...row.children].some((element) => element.dataset.short && cut(element))
+    || (row.lastChild.offsetWidth && cut(row.children[1]));
+  if ([...content.querySelectorAll('.row')].some(crowded)) {
+    for (const element of content.querySelectorAll('.row > [data-short]')) element.textContent = element.dataset.short;
+  }
+}
+
+// Round letters dip just below the baseline; only real descenders get room below the hero.
+const fitDescent = (element) => {
+  const style = getComputedStyle(element);
+  const context = document.createElement('canvas').getContext('2d');
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const ink = context.measureText(element.textContent).actualBoundingBoxDescent;
+  element.style.setProperty('--descent', (ink > parseFloat(style.fontSize) * 0.1 ? ink : 0) + 'px');
+};
+
+function countdown(start, short = false) {
+  const minutes = minutesUntil(start);
+  if (daysFromToday(start) > 0) return short ? shortDay(start) : dayName(start);
+  if (minutes < 1) return T.now;
+  if (minutes < 60) return short ? `${minutes} ${T.min}` : T.inMinutes(minutes);
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  if (hours < 3 && rest > 0) return short ? `${hours}:${String(rest).padStart(2, '0')} ${T.hr}` : T.inHoursMinutes(hours, rest);
+  return short ? `${Math.round(minutes / 60)} ${T.hr}` : T.inHours(Math.round(minutes / 60));
+}
+function compactCountdown(event, short = false) {
   const start = startOf(event);
   const minutes = minutesUntil(start);
   const days = daysFromToday(start);
   if (event.allDay) return [weekdayShort.format(start).replace('.', ''), days === 0 ? todayName : dayMonth.format(start)];
-  if (days > 0) return days === 1 ? [clock.format(start), tomorrowName] : [weekdayShort.format(start).replace('.', ''), clock.format(start)];
+  if (days > 0) return days === 1 && !short ? [clock.format(start), tomorrowName] : [shortDay(start), clock.format(start)];
   if (minutes < 1) return [T.now, clock.format(start)];
   if (minutes < 60) return [String(minutes), T.min];
   return [`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`, T.hr];
@@ -330,24 +383,26 @@ if (events === null) {
 
 function render(next, rest, running, allDay) {
   const start = startOf(next);
+  const counting = !next.allDay && daysFromToday(start) === 0;
   action(panel, eventAction(next), T.openEvent(titleOf(next)));
   if (layout === 'tiny' || layout === 'column' || layout === 'bar') {
     const wide = WC === 4 && layout === 'bar';
     const [big, small] = wide
       ? [
         next.allDay ? dayName(start) : countdown(start),
-        next.allDay ? T.allDay : (daysFromToday(start) > 0 ? '' : dayName(start) + ' · ') + clock.format(start),
+        next.allDay ? T.allDay : (counting ? dayName(start) + ' · ' : '') + clock.format(start),
       ]
       : compactCountdown(next);
     const compact = make('div', 'compact');
     const number = make('div', 'big hero');
+    const label = make('small', '', small);
     number.append(make('span', '', big));
     compact.append(number);
-    if (!wide) compact.append(make('small', '', small));
+    if (!wide || !counting) compact.append(label);
     if (layout === 'bar') {
       const side = make('div', 'side');
       const where = (next.location || '').trim();
-      const when = wide ? small : next.allDay || daysFromToday(start) > 0 ? '' : clock.format(start);
+      const when = counting ? (wide ? small : clock.format(start)) : '';
       const meta = [when, where].filter(Boolean).join(' · ');
       side.append(make('div', 'title', titleOf(next)));
       if (meta) side.append(make('div', 'meta', meta));
@@ -374,12 +429,47 @@ function render(next, rest, running, allDay) {
       const box = content.getBoundingClientRect();
       const style = getComputedStyle(content);
       const inner = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const width = layout === 'bar' ? (WC === 4 ? box.width * 0.5 : Math.min(box.width * 0.42, 120)) : inner;
-      const height = layout === 'column' ? 46 : layout === 'tiny' ? box.height * 0.4 : wide ? 24 : 20;
-      number.style.fontSize = fitSize(number, width, height).toFixed(1) + 'px';
-      const title = content.querySelector('.side .title'), meta = content.querySelector('.side .meta');
-      if (title && meta && title.getBoundingClientRect().height > parseFloat(getComputedStyle(title).lineHeight) * 1.5) meta.remove();
-      wholePlaces();
+      const innerHeight = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const title = content.querySelector('.title');
+      // Beside the countdown the title keeps 48 dp; where the countdown would get smaller than the title, it stands alone.
+      const room = inner - 12 - 48;
+      const fit = (height) => {
+        const width = content.dataset.layout !== 'bar' ? inner : wide ? box.width * 0.5 : Math.min(box.width * 0.42, 120, room);
+        number.style.fontSize = fitSize(number, width, height).toFixed(1) + 'px';
+        fitDescent(number);
+      };
+      const compose = (short) => {
+        if (!wide) [number.firstChild.textContent, label.textContent] = compactCountdown(next, short);
+        fit(content.dataset.layout === 'bar' ? (wide && counting ? 24 : 20) : layout === 'column' ? 46 : box.height * 0.4);
+      };
+      const crowded = () => !wide && label.offsetWidth > (content.dataset.layout === 'bar' ? number.offsetWidth : inner);
+      compose(false);
+      if (crowded()) compose(true);
+      if (layout === 'bar' && !wide && (compact.offsetWidth > room || parseFloat(number.style.fontSize) < parseFloat(getComputedStyle(title).fontSize))) {
+        content.querySelector('.side').remove();
+        content.dataset.layout = 'tiny';
+        compose(false);
+        if (crowded()) compose(true);
+      }
+      const bar = content.dataset.layout === 'bar';
+      if (bar) {
+        const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+        const lines = Math.max(2, Math.floor(innerHeight / lineHeight));
+        const meta = content.querySelector('.side .meta');
+        title.style.webkitLineClamp = lines;
+        if (meta && title.offsetHeight > (lines - 1) * lineHeight + 1) meta.remove();
+      }
+      if (layout === 'column') {
+        const over = () => content.lastChild.getBoundingClientRect().bottom - compact.getBoundingClientRect().top - innerHeight;
+        dropUntil(() => over() < 0.5, [
+          content.querySelector('.after'),
+          content.querySelector('.meta'),
+          () => clampLines(title, over(), 2),
+          () => fit(Math.max(20, parseFloat(number.style.fontSize) * CAP - over())),
+          () => clampLines(title, over()),
+        ]);
+      }
+      shortWhereCut();
     });
     return;
   }
@@ -426,9 +516,11 @@ function render(next, rest, running, allDay) {
     if (after) {
       const side = make('div', 'side');
       const when = startOf(after);
-      const label = daysFromToday(when) === 0 ? '' : dayName(when, false) + ' · ';
-      const at = after.allDay ? (daysFromToday(when) === 0 ? T.allDay : dayName(when, false)) : label + clock.format(when);
-      side.append(make('div', 'label', T.afterThat), make('div', 'row-time', at), make('div', 'row-title', titleOf(after)));
+      const today = daysFromToday(when) === 0;
+      const at = (day) => after.allDay ? (today ? T.allDay : day) : (today ? '' : day + ' · ') + clock.format(when);
+      const time = make('div', 'row-time', at(dayName(when, false)));
+      if (!today) time.dataset.short = at(shortDay(when));
+      side.append(make('div', 'label', T.afterThat), time, make('div', 'row-title', titleOf(after)));
       action(side, eventAction(after), T.openEvent(titleOf(after)));
       content.append(side);
     }
@@ -441,6 +533,7 @@ function render(next, rest, running, allDay) {
       const share = Math.min(1, Math.max(0, (now - startOf(current)) / (endOf(current) - startOf(current))));
       line.innerHTML = `<i><b style="width:${(share * 100).toFixed(0)}%"></b></i><span></span>`;
       text(line.lastChild, T.nowUntil(titleOf(current), clock.format(endOf(current))));
+      line.lastChild.dataset.short = T.until(clock.format(endOf(current)), titleOf(current));
       action(line, eventAction(current), T.openEvent(titleOf(current)));
       content.append(line);
     }
@@ -481,9 +574,13 @@ function render(next, rest, running, allDay) {
       const day = daysFromToday(when) !== shownDay ? (daysFromToday(when) === 0 ? todayName : dayName(when, false)) : '';
       shownDay = daysFromToday(when);
       if (layout === 'tall' && daysFromToday(when) !== 0) {
-        time.textContent = event.allDay ? dayName(when, false) : dayName(when, false) + ' · ' + time.textContent;
+        const at = event.allDay ? '' : ' · ' + clock.format(when);
+        time.dataset.short = shortDay(when) + at;
+        time.textContent = dayName(when, false) + at;
       }
-      row.append(time, make('span', 'row-title', titleOf(event)), make('span', 'row-day', day));
+      const label = make('span', 'row-day', day);
+      if (day) label.dataset.short = shortDay(when);
+      row.append(time, make('span', 'row-title', titleOf(event)), label);
       action(row, eventAction(event), T.openEvent(titleOf(event)));
       list.append(row);
     }
@@ -510,10 +607,46 @@ function render(next, rest, running, allDay) {
   }
 
   fonts.then(() => {
-    const room = box.querySelector('.when').getBoundingClientRect().width;
     const sizes = { square: [45, 32], wide: [50, 36], tall: [45, 32], large: [62, 44], poster: [67, 48] }[layout] || [45, 32];
-    hero.style.fontSize = Math.min(sizes[0], fitSize(hero, room, sizes[1])).toFixed(1) + 'px';
-    wholePlaces();
+    const least = parseFloat(cssVar('--title'));
+    const fit = (cap = sizes[1]) => {
+      const room = box.querySelector('.when').getBoundingClientRect().width;
+      hero.style.fontSize = Math.min(sizes[0], fitSize(hero, room, cap)).toFixed(1) + 'px';
+      fitDescent(hero);
+    };
+    const small = () => parseFloat(hero.style.fontSize) < least;
+    fit();
+    const add = head.querySelector('.add');
+    if (small() && add) {
+      add.remove();
+      fit();
+    }
+    if (small()) {
+      hero.firstChild.textContent = next.allDay ? shortDay(start) : countdown(start, true);
+      fit();
+    }
+    const limit = content.getBoundingClientRect().bottom - parseFloat(getComputedStyle(content).paddingBottom);
+    const over = () => Math.max(...[...content.querySelectorAll('.content > *, .next > *')].map((part) => part.getBoundingClientRect().bottom)) - limit;
+    dropUntil(() => over() < 0.5, [
+      content.querySelector('.later'),
+      content.querySelector('.week'),
+      content.querySelector('.timeline'),
+      content.querySelector('.now'),
+      box.querySelector('.place'),
+      box.querySelector('.meta'),
+      () => clampLines(box.querySelector('.title'), over()),
+      () => fit(Math.max(least * CAP, parseFloat(hero.style.fontSize) * CAP - over())),
+    ]);
+    const timeline = content.querySelector('.timeline');
+    if (timeline) {
+      const free = timeline.querySelector('.start').getBoundingClientRect().right + 8;
+      for (const tick of timeline.querySelectorAll('.tick:not(.start)')) {
+        if (tick.getBoundingClientRect().left < free) tick.remove();
+      }
+    }
+    const nowLine = content.querySelector('.now');
+    if (nowLine && cut(nowLine.lastChild)) nowLine.firstChild.remove();
+    shortWhereCut();
     const list = content.querySelector('.later');
     if (list) {
       const bottom = list.getBoundingClientRect().bottom;

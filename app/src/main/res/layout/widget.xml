@@ -108,34 +108,6 @@
         android:id="@+id/hotspot_23"
         style="@style/Widget.Ginko.Hotspot" />
 
-    <LinearLayout
-        android:id="@+id/widget_placeholder"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/widget_placeholder_background"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="12dp">
-
-        <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_widgets"
-            android:tint="@color/widget_primary" />
-
-        <TextView
-            android:id="@+id/widget_placeholder_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:maxLines="3"
-            android:text="@string/widget_loading"
-            android:textColor="@color/widget_on_surface"
-            android:textSize="14sp" />
-    </LinearLayout>
-
     <ImageView
         android:id="@+id/widget_error"
         android:layout_width="28dp"

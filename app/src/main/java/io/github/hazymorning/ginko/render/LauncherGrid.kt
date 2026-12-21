@@ -20,8 +20,15 @@ data class GridCells(
     val gapY: Float,
 )
 
-/** Home screen grid, worked out from the sizes of the placed widgets. */
-data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape: Orientation = Orientation()) {
+/**
+ * Home screen grid, worked out from the sizes of the placed widgets. Where they show nothing, a typical grid for a
+ * screen [screenWidthDp] wide in portrait stands in.
+ */
+data class LauncherGrid(
+    val portrait: Orientation = Orientation(),
+    val landscape: Orientation = Orientation(),
+    val screenWidthDp: Float = PHONE_WIDTH,
+) {
     data class Orientation(val x: GridAxis? = null, val y: GridAxis? = null) {
         fun mismatch(size: WidgetSize): Float = off(x, size.widthDp) + off(y, size.heightDp)
 
@@ -29,11 +36,24 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
             if (axis == null) UNMEASURED else abs(axis.length(axis.cells(length)) - length)
     }
 
+    private val typical = typical(screenWidthDp)
+
+    /** Whether the widgets showed the grid of the home screen turned sideways. */
+    val knowsLandscape: Boolean get() = landscape.x != null && landscape.y != null
+
     fun cells(size: WidgetSize): GridCells {
         val orientation = if (landscape.mismatch(size) < portrait.mismatch(size)) landscape else portrait
-        val x = orientation.x ?: estimate(size.widthDp, WIDTH_CLASSES)
-        val y = orientation.y ?: estimate(size.heightDp, HEIGHT_CLASSES)
+        val x = orientation.x ?: estimate(size.widthDp, typical.x)
+        val y = orientation.y ?: estimate(size.heightDp, typical.y)
         return GridCells(x.cells(size.widthDp), y.cells(size.heightDp), x.cell, y.cell, x.gap, y.gap)
+    }
+
+    /** Size of a widget [columns] × [rows] cells big. */
+    fun size(columns: Int, rows: Int, landscape: Boolean = false): WidgetSize {
+        val orientation = if (landscape) this.landscape else portrait
+        val x = orientation.x ?: typical.x
+        val y = orientation.y ?: typical.y
+        return WidgetSize(x.length(columns), y.length(rows))
     }
 
     companion object {
@@ -43,19 +63,33 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
 
         /** dp sizes come from whole pixels, so equal lengths can differ. */
         private const val TOLERANCE = 1.5f
-
-        /** About 30 dp gaps between 65 dp cells on a four-column phone. */
-        private const val GAP_RATIO = 0.45f
         private const val UNMEASURED = 1_000f
 
-        /** dp breakpoints for 2, 3 and 4 cells, as the built-in templates use. */
-        private val WIDTH_CLASSES = floatArrayOf(110f, 220f, 300f)
-        private val HEIGHT_CLASSES = floatArrayOf(100f, 230f, 300f)
+        /** Pixel Launcher: four columns of 66 × 64 dp cells, 29 and 31 dp apart, 95 dp from one to the next. */
+        const val PHONE_WIDTH = 412f
+        private const val PITCH = 95f
+        private const val CELL_WIDTH = 66f
+        private const val CELL_HEIGHT = 64f
+        private const val EDGES = 32f
+        private const val LARGE_SCREEN = 600f
 
-        fun measure(widgets: List<List<WidgetSize>>): LauncherGrid {
+        private class Axes(val x: GridAxis, val y: GridAxis)
+
+        /** Launchers share a screen's width out among four columns, six from 600 dp. */
+        private fun typical(screenWidthDp: Float): Axes {
+            val columns = if (screenWidthDp >= LARGE_SCREEN) 6 else 4
+            val pitch = (screenWidthDp - EDGES) / columns
+            return Axes(
+                x = GridAxis(pitch * CELL_WIDTH / PITCH, pitch * (PITCH - CELL_WIDTH) / PITCH),
+                y = GridAxis(pitch * CELL_HEIGHT / PITCH, pitch * (PITCH - CELL_HEIGHT) / PITCH),
+            )
+        }
+
+        fun measure(widgets: List<List<WidgetSize>>, screenWidthDp: Float = PHONE_WIDTH): LauncherGrid {
             // Narrowest size is portrait, widest is landscape.
             val aspect = { size: WidgetSize -> size.widthDp / size.heightDp }
-            val portrait = orientation(widgets.mapNotNull { sizes -> sizes.minByOrNull(aspect) })
+            val typical = typical(screenWidthDp)
+            val portrait = orientation(widgets.mapNotNull { sizes -> sizes.minByOrNull(aspect) }, typical)
             val turned = widgets.filter { it.size > 1 }.map { sizes -> sizes.minBy(aspect) to sizes.maxBy(aspect) }
             // A widget spans the same cells in both orientations.
             val landscape =
@@ -63,22 +97,25 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
                     x = withSpans(turned.map { (upright, wide) -> upright.widthDp to wide.widthDp }, portrait.x),
                     y = withSpans(turned.map { (upright, wide) -> upright.heightDp to wide.heightDp }, portrait.y),
                 )
-            return LauncherGrid(portrait, landscape)
+            return LauncherGrid(portrait, landscape, screenWidthDp)
         }
 
-        private fun orientation(sizes: List<WidgetSize>): Orientation {
+        private fun orientation(sizes: List<WidgetSize>, typical: Axes): Orientation {
             val widths = distinct(sizes.map { it.widthDp })
             val heights = distinct(sizes.map { it.heightDp })
-            val x = fit(widths)
-            val y = fit(heights)
+            val x = fit(widths, typical.x)
+            val y = fit(heights, typical.y)
             return Orientation(
-                x = x ?: widths.singleOrNull()?.let { alone(it, y, WIDTH_CLASSES) },
-                y = y ?: heights.singleOrNull()?.let { alone(it, x, HEIGHT_CLASSES) },
+                x = x ?: widths.singleOrNull()?.let { alone(it, y, typical.x) },
+                y = y ?: heights.singleOrNull()?.let { alone(it, x, typical.y) },
             )
         }
 
-        /** Finest fitting grid; [lengths] must be sorted and distinct. */
-        internal fun fit(lengths: List<Float>): GridAxis? {
+        /**
+         * Of the grids that fit [lengths] (sorted and distinct), the one closest to [typical]: a 1 × 1 and a 4 × 1
+         * widget fit four columns, and as well five with narrow gaps.
+         */
+        internal fun fit(lengths: List<Float>, typical: GridAxis): GridAxis? {
             if (lengths.size < 2) return null
             val shortest = lengths.first()
             val longest = lengths.last()
@@ -91,8 +128,9 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
                     val axis = GridAxis(pitch - max(gap, 0f), max(gap, 0f))
                     val plausible = axis.cell >= MIN_CELL && axis.gap <= axis.cell
                     val fits = lengths.all { abs(axis.length(axis.cells(it)) - it) <= TOLERANCE }
-                    val finer = best == null || pitch < best.cell + best.gap
-                    if (plausible && fits && finer) best = axis
+                    val typicalPitch = typical.cell + typical.gap
+                    val closer = best == null || abs(pitch - typicalPitch) < abs(best.cell + best.gap - typicalPitch)
+                    if (plausible && fits && closer) best = axis
                 }
             }
             return best
@@ -115,7 +153,7 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
             return axis.takeIf { fits && it.cell > 0 }
         }
 
-        private fun alone(length: Float, other: GridAxis?, classes: FloatArray): GridAxis {
+        private fun alone(length: Float, other: GridAxis?, typical: GridAxis): GridAxis {
             if (other != null) {
                 val likely =
                     (1..MAX_CELLS)
@@ -124,13 +162,15 @@ data class LauncherGrid(val portrait: Orientation = Orientation(), val landscape
                         .minByOrNull { abs(it.cell - other.cell) }
                 if (likely != null) return likely
             }
-            return estimate(length, classes)
+            return estimate(length, typical)
         }
 
-        private fun estimate(length: Float, classes: FloatArray): GridAxis {
-            val cells = classes.count { length >= it } + 1
-            val cell = length / (cells + GAP_RATIO * (cells - 1))
-            return GridAxis(cell, cell * GAP_RATIO)
+        /** As many cells as [typical] would give [length], with its share of cell and gap. */
+        private fun estimate(length: Float, typical: GridAxis): GridAxis {
+            val cells = typical.cells(length)
+            val ratio = typical.gap / typical.cell
+            val cell = length / (cells + ratio * (cells - 1))
+            return GridAxis(cell, cell * ratio)
         }
 
         private fun distinct(lengths: List<Float>): List<Float> = lengths.sorted().fold(mutableListOf()) {

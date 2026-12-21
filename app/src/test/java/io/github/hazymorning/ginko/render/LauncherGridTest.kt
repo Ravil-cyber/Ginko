@@ -20,11 +20,20 @@ class LauncherGridTest {
     }
 
     @Test
-    fun `the finest grid that explains the sizes wins over one with merged cells`() {
-        val x = LauncherGrid.fit(listOf(161f, 351f))!!
+    fun `of the grids that explain the sizes the one closest to a typical grid wins`() {
+        val typical = GridAxis(66f, 29f)
+        // Two columns and four, not one and two of merged cells.
+        val x = LauncherGrid.fit(listOf(161f, 351f), typical)!!
         assertThat(x.cells(161f)).isEqualTo(2)
         assertThat(x.cells(351f)).isEqualTo(4)
         assertThat(x.gap).isWithin(0.01f).of(29f)
+        // One column and four, not five with narrow gaps.
+        val narrow = LauncherGrid.fit(listOf(66f, 351f), typical)!!
+        assertThat(narrow.cells(351f)).isEqualTo(4)
+        assertThat(narrow.gap).isWithin(0.01f).of(29f)
+        val grid = LauncherGrid.measure(listOf(widget(1, 1), widget(4, 4)))
+        assertThat(grid.cells(WidgetSize(351f, 349f)).let { it.columns to it.rows }).isEqualTo(4 to 4)
+        assertThat(grid.size(2, 2)).isEqualTo(WidgetSize(161f, 159f))
     }
 
     @Test
@@ -41,8 +50,32 @@ class LauncherGridTest {
         val alone = LauncherGrid().cells(WidgetSize(161f, 159f))
         assertThat(alone.columns to alone.rows).isEqualTo(2 to 2)
         assertThat(alone.cellWidth * 2 + alone.gapX).isWithin(0.01f).of(161f)
-        assertThat(LauncherGrid.fit(listOf(150f, 233f, 371f))).isNull()
+        assertThat(LauncherGrid.fit(listOf(150f, 233f, 371f), GridAxis(66f, 29f))).isNull()
         val free = LauncherGrid.measure(listOf(150f, 233f, 371f).map { listOf(WidgetSize(it, 150f)) })
         assertThat(free.cells(WidgetSize(371f, 150f)).columns).isEqualTo(4)
+    }
+
+    @Test
+    fun `widget sizes follow the measured grid in each orientation`() {
+        val grid = LauncherGrid.measure(listOf(widget(2, 2), widget(2, 1), widget(4, 1)))
+        assertThat(grid.size(3, 2)).isEqualTo(WidgetSize(256f, 159f))
+        assertThat(grid.knowsLandscape).isTrue()
+        assertThat(grid.size(2, 2, landscape = true)).isEqualTo(WidgetSize(324f, 112f))
+        val upright = LauncherGrid.measure(listOf(listOf(WidgetSize(161f, 159f)), listOf(WidgetSize(351f, 64f))))
+        assertThat(upright.knowsLandscape).isFalse()
+        assertThat(LauncherGrid().knowsLandscape).isFalse()
+    }
+
+    @Test
+    fun `without measurements widget sizes follow a typical grid for the screen`() {
+        assertThat(LauncherGrid().size(2, 2)).isEqualTo(WidgetSize(161f, 159f))
+        assertThat(LauncherGrid().size(4, 1)).isEqualTo(WidgetSize(351f, 64f))
+        val small = LauncherGrid(screenWidthDp = 360f).size(2, 2)
+        assertThat(small.widthDp).isWithin(0.01f).of(138.97f)
+        assertThat(small.heightDp).isWithin(0.01f).of(137.24f)
+        // Six columns on a tablet, each 128 dp from the next.
+        val tablet = LauncherGrid(screenWidthDp = 800f).size(1, 1)
+        assertThat(tablet.widthDp).isWithin(0.01f).of(88.93f)
+        assertThat(tablet.heightDp).isWithin(0.01f).of(86.23f)
     }
 }

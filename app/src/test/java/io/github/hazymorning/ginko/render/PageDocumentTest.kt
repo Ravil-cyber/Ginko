@@ -76,7 +76,7 @@ class PageDocumentTest {
         val measured = document.indexOf("const viewport = { width: innerWidth, height: innerHeight };")
         assertThat(measured).isGreaterThan(0)
         assertThat(measured).isLessThan(document.indexOf("layout(innerWidth)"))
-        assertThat(document).contains("nodes, viewport }")
+        assertThat(document).contains("nodes, viewport, cut }")
     }
 
     @Test

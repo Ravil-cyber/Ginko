@@ -30,6 +30,7 @@ import io.github.hazymorning.ginko.render.PageMessage
 import io.github.hazymorning.ginko.render.RenderErrorText
 import io.github.hazymorning.ginko.render.RenderRequest
 import io.github.hazymorning.ginko.render.RenderResult
+import io.github.hazymorning.ginko.render.Side
 import io.github.hazymorning.ginko.render.SourceNode
 import io.github.hazymorning.ginko.render.WidgetSize
 import io.github.hazymorning.ginko.template.SourceElements
@@ -39,19 +40,29 @@ import io.github.hazymorning.ginko.widget.ActionProblem
 import io.github.hazymorning.ginko.widget.Hotspot
 import io.github.hazymorning.ginko.widget.ParsedAction
 import io.github.hazymorning.ginko.widget.WidgetSizes
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 sealed interface PreviewState {
     data object Waiting : PreviewState
 
     data class Rendered(
         val bitmap: Bitmap,
+        val size: WidgetSize,
         val hotspots: List<Hotspot>,
         val warnings: List<String>,
         val messages: List<PageMessage>,
@@ -91,6 +102,7 @@ class EditorViewModel(
     private val savedState: SavedStateHandle,
     private val templateId: String,
     widgetError: String?,
+    openedFor: Int,
 ) : ViewModel() {
     private val graph = application.graph
     private val events = Channel<EditorEvent>(Channel.BUFFERED)
@@ -116,9 +128,18 @@ class EditorViewModel(
 
     private var lastWrite: Job? = null
 
-    val sizes: List<WidgetSize> = (DEFAULT_SIZES + placedWidgetSizes()).distinct()
-    var size by mutableStateOf(DEFAULT_SIZES[1])
+    var sizes by mutableStateOf<List<PreviewSize>>(emptyList())
         private set
+    var size by mutableStateOf<PreviewSize?>(null)
+        private set
+
+    /** Whether the sizes are those of a home screen turned sideways, null where that grid is unknown. */
+    var landscape by mutableStateOf<Boolean?>(null)
+        private set
+    private val sizeUpdates = Mutex()
+
+    /** The widget the editor was opened for. */
+    private var widgetId: Int = savedState[KEY_WIDGET] ?: openedFor
     var preview by mutableStateOf<PreviewState>(PreviewState.Waiting)
         private set
     var rendering by mutableStateOf(false)
@@ -166,16 +187,56 @@ class EditorViewModel(
                 val keep = hasChanges && current.length <= MAX_UNSAVED_CHARS
                 Bundle().apply { if (keep) putString(KEY_UNSAVED, current) }
             }
-            val inputs = snapshotFlow { PreviewInputs(text.text.toString(), size, previewDark, granted) }
-            inputs.collectLatest { current ->
-                delay(PREVIEW_DELAY_MILLIS)
+            refreshSizes()
+            launch {
+                graph.widgets.all
+                    .map { records -> records.mapValues { it.value.templateId } }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect { refreshSizes() }
+            }
+            val inputs =
+                snapshotFlow {
+                    size?.let {
+                        PreviewInputs(
+                            text.text.toString(),
+                            it.size,
+                            it.columns,
+                            it.rows,
+                            landscape == true,
+                            previewDark,
+                            granted,
+                        )
+                    }
+                }
+            var last: PreviewInputs? = null
+            inputs.filterNotNull().collectLatest { current ->
+                // Waits for a pause in typing; other changes show at once.
+                val typing = last != null && last?.source != current.source
+                last = current
+                if (typing) delay(PREVIEW_DELAY_MILLIS)
                 renderPreview(current)
             }
         }
     }
 
-    fun selectSize(newSize: WidgetSize) {
-        size = newSize
+    fun selectSize(selected: PreviewSize) {
+        size = selected
+        savedState[KEY_SIZE] = intArrayOf(selected.columns, selected.rows)
+    }
+
+    fun selectLandscape(turned: Boolean) {
+        savedState[KEY_TURNED] = turned
+        viewModelScope.launch { refreshSizes() }
+    }
+
+    /** Shows the widget [id], as when the editor is opened for it again. */
+    fun openFor(id: Int) {
+        widgetId = id
+        savedState[KEY_WIDGET] = id
+        savedState.remove<IntArray>(KEY_SIZE)
+        savedState.remove<Boolean>(KEY_TURNED)
+        if (loaded) viewModelScope.launch { refreshSizes() }
     }
 
     fun togglePreviewDark() {
@@ -291,8 +352,10 @@ class EditorViewModel(
         conflict = null
     }
 
-    fun reloadIfUnchanged() {
+    /** Picks up what changed while the editor was away: the saved template, if not edited here, and the widgets. */
+    fun refresh() {
         if (!loaded) return
+        viewModelScope.launch { refreshSizes() }
         viewModelScope.launch {
             lastWrite?.join()
             graph.templates.info(templateId)?.let { granted = it.permissions }
@@ -328,9 +391,51 @@ class EditorViewModel(
     private data class PreviewInputs(
         val source: String,
         val size: WidgetSize,
+        val columns: Int,
+        val rows: Int,
+        val landscape: Boolean,
         val dark: Boolean,
         val granted: Set<String>,
     )
+
+    /**
+     * Follows the widgets on the home screen: a widget with this template that is new or resized gets shown, else the
+     * size picked here stays, else the default.
+     */
+    private suspend fun refreshSizes() = sizeUpdates.withLock {
+        val configuration = application.resources.configuration
+        val (grid, reported, records) =
+            withContext(Dispatchers.IO) {
+                val reported = WidgetSizes.placed(application)
+                Triple(WidgetSizes.grid(application, reported), reported, graph.widgets.records())
+            }
+        val turned = grid.knowsLandscape && (savedState[KEY_TURNED] ?: WidgetSizes.turned(configuration))
+        val widgets =
+            reported.mapNotNull { (id, sizes) ->
+                WidgetSizes.onScreen(sizes, configuration)?.let { onScreen ->
+                    PlacedWidget(id, records[id]?.templateId, if (turned) onScreen.turned else onScreen.upright)
+                }
+            }
+        val found = PreviewSizes.of(grid, turned, widgets, templateId, widgetId)
+        // Sizes as the launcher reports them, so that only a widget placed or resized counts, not a new estimate.
+        val mine =
+            reported
+                .filterKeys { id -> id == widgetId || records[id]?.templateId == templateId }
+                .mapValues { (_, sizes) -> sizes.sortedWith(compareBy(WidgetSize::widthDp, WidgetSize::heightDp)) }
+        val before = savedState.get<Bundle>(KEY_SEEN)?.let(::seenFrom)
+        savedState[KEY_SEEN] = seenBundle(mine)
+        val changed = before?.let { mine.keys.firstOrNull { id -> !sameSizes(before[id], mine.getValue(id)) } }
+        changed
+            ?.let { id -> widgets.firstOrNull { it.id == id } }
+            ?.let { grid.cells(it.size) }
+            ?.let { savedState[KEY_SIZE] = intArrayOf(it.columns, it.rows) }
+        val wanted = savedState.get<IntArray>(KEY_SIZE)?.takeIf { it.size == 2 }
+        val shown = wanted?.let { (columns, rows) -> found.firstOrNull { it.columns == columns && it.rows == rows } }
+        if (shown == null) savedState.remove<IntArray>(KEY_SIZE)
+        sizes = found
+        landscape = turned.takeIf { grid.knowsLandscape }
+        size = shown ?: PreviewSizes.default(found, openedForWidget = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID)
+    }
 
     private suspend fun renderPreview(inputs: PreviewInputs) {
         val source = inputs.source
@@ -384,8 +489,11 @@ class EditorViewModel(
                         val hotspots = Hotspot.from(result.elements)
                         PreviewState.Rendered(
                             bitmap = result.bitmap,
+                            size = inputs.size,
                             hotspots = hotspots,
-                            warnings = warnings(features, result.elements.size, hotspots, document),
+                            warnings =
+                                listOfNotNull(cutOff(inputs, result.cut)) +
+                                    warnings(features, result.elements.size, hotspots, document),
                             messages = result.messages,
                             source = source,
                             tags = annotated.tags,
@@ -444,22 +552,81 @@ class EditorViewModel(
     private fun isNight(): Boolean = application.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
 
-    private fun placedWidgetSizes(): List<WidgetSize> {
-        val manager = AppWidgetManager.getInstance(application)
-        return graph.updater.placedWidgetIds().flatMap { WidgetSizes.from(manager.getAppWidgetOptions(it)) }
+    private fun cutOff(inputs: PreviewInputs, cut: Set<Side>): String? {
+        if (cut.isEmpty()) return null
+        val sides = SIDES.filter { it.first in cut }.map { application.getString(it.second) }
+        val listed =
+            sides.reduceIndexed { index, list, side ->
+                application.getString(
+                    if (index ==
+                        sides.lastIndex
+                    ) {
+                        R.string.side_list_last
+                    } else {
+                        R.string.side_list
+                    },
+                    list,
+                    side,
+                )
+            }
+        val cells = if (inputs.landscape) R.string.preview_cells_landscape else R.string.preview_cells
+        return application.getString(
+            R.string.warning_cut_off,
+            application.getString(cells, inputs.columns, inputs.rows),
+            listed,
+        )
     }
 
     companion object {
         private const val PREVIEW_DELAY_MILLIS = 500L
         private const val KEY_UNSAVED = "unsaved"
+        private const val KEY_SIZE = "size"
+        private const val KEY_TURNED = "turned"
+        private const val KEY_WIDGET = "widget"
+        private const val KEY_SEEN = "seen"
+
+        /** dp sizes come from whole pixels, so a size reported again can differ a little. */
+        private const val SAME_SIZE_DP = 1.5f
+
+        private fun sameSizes(before: List<WidgetSize>?, now: List<WidgetSize>): Boolean =
+            before != null && before.size == now.size &&
+                before.zip(now).all { (a, b) ->
+                    abs(a.widthDp - b.widthDp) <= SAME_SIZE_DP && abs(a.heightDp - b.heightDp) <= SAME_SIZE_DP
+                }
+
+        /** Each widget's sizes as widths and heights, for the saved state. */
+        private fun seenBundle(seen: Map<Int, List<WidgetSize>>) = Bundle().apply {
+            for ((id, sizes) in seen) {
+                putFloatArray(id.toString(), sizes.flatMap { listOf(it.widthDp, it.heightDp) }.toFloatArray())
+            }
+        }
+
+        private fun seenFrom(bundle: Bundle): Map<Int, List<WidgetSize>> = bundle.keySet().associate { key ->
+            val values = bundle.getFloatArray(key) ?: FloatArray(0)
+            key.toInt() to List(values.size / 2) { WidgetSize(values[2 * it], values[2 * it + 1]) }
+        }
+
+        /** In the order the warning names them. */
+        private val SIDES =
+            listOf(
+                Side.LEFT to R.string.side_left,
+                Side.RIGHT to R.string.side_right,
+                Side.TOP to R.string.side_top,
+                Side.BOTTOM to R.string.side_bottom,
+            )
 
         /** Saved state shares a ~1 MB Binder transaction. */
         private const val MAX_UNSAVED_CHARS = 100_000
-        private val DEFAULT_SIZES = listOf(WidgetSize(110f, 110f), WidgetSize(250f, 110f), WidgetSize(250f, 250f))
 
-        fun factory(templateId: String, widgetError: String?) = viewModelFactory {
+        fun factory(templateId: String, widgetError: String?, widgetId: Int) = viewModelFactory {
             initializer {
-                EditorViewModel(checkNotNull(this[APPLICATION_KEY]), createSavedStateHandle(), templateId, widgetError)
+                EditorViewModel(
+                    checkNotNull(this[APPLICATION_KEY]),
+                    createSavedStateHandle(),
+                    templateId,
+                    widgetError,
+                    widgetId,
+                )
             }
         }
     }

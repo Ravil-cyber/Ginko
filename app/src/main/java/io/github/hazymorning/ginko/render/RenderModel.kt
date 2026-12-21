@@ -36,6 +36,8 @@ sealed interface RenderResult {
         override val messages: List<PageMessage>,
         override val blocked: Set<String> = emptySet(),
         val nodes: List<SourceNode> = emptyList(),
+        /** Sides at which visible text is cut off; checked only with [RenderRequest.inspect]. */
+        val cut: Set<Side> = emptySet(),
     ) : RenderResult
 
     data class Failure(
@@ -56,6 +58,8 @@ sealed interface RenderError {
 
     data class WebViewUnavailable(val detail: String) : RenderError
 }
+
+enum class Side { LEFT, TOP, RIGHT, BOTTOM }
 
 data class PageMessage(val level: Level, val text: String, val source: String, val line: Int) {
     enum class Level { LOG, WARNING, ERROR }
@@ -89,6 +93,7 @@ internal data class ReadyReport(
     val blocked: List<String> = emptyList(),
     val nodes: List<MeasuredNode> = emptyList(),
     val viewport: MeasuredViewport = MeasuredViewport(),
+    val cut: List<String> = emptyList(),
 )
 
 @Serializable

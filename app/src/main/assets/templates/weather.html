@@ -73,11 +73,12 @@ body {
 <style>
   .content { display: flex; flex-direction: column; gap: 12px; }
   .now { display: flex; align-items: center; gap: 10px; }
+  .now:last-child { margin-block: auto; }
   .now .icon { font-size: 34px; color: var(--accent); }
   .temp { font-size: 50px; white-space: nowrap; }
   .temp span { display: block; width: max-content; text-box: trim-both cap alphabetic; }
   .summary { margin-left: auto; text-align: right; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .summary div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+  .summary div { white-space: nowrap; overflow-x: clip; text-overflow: ellipsis; line-height: 1.15; }
   .condition { font-size: var(--body); font-weight: 600; }
   .range { font-size: var(--body); font-weight: 500; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
   .range b { font-weight: 600; color: var(--ink-soft); }
@@ -106,16 +107,17 @@ body {
   }
   .empty .icon { font-size: 32px; color: var(--accent); }
   .empty strong { font-size: var(--title); font-weight: 600; display: block; }
-  .empty span { font-size: var(--body); font-weight: 500; color: var(--ink-soft); }
-  [data-h="1"] .empty { flex-direction: row; gap: 12px; text-align: left; padding: 16px; }
+  .empty span { font-size: var(--body); font-weight: 500; color: var(--ink-soft); overflow-wrap: anywhere; }
+  [data-h="1"] .empty { flex-direction: row; gap: 12px; text-align: left; padding: 10px 16px; line-height: 1.15; }
   [data-w="1"] .empty { flex-direction: column; gap: 4px; padding: 8px; text-align: center; }
+  [data-h="1"] .empty span { display: block; }
   [data-w="1"] .empty span, [data-h="1"][data-w="2"] .empty span { display: none; }
   [data-w="1"] .empty strong { font-size: var(--label); }
   [data-w="1"] .empty .icon, [data-h="1"] .empty .icon { font-size: 24px; }
 
   .rain { font-size: var(--label); font-weight: 600; color: var(--sys-tertiary); }
   .days { display: flex; flex-direction: column; gap: 8px; }
-  .days div { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; font-size: var(--label); font-variant-numeric: tabular-nums; }
+  .days div { display: grid; grid-template-columns: 1fr; grid-auto-flow: column; align-items: center; gap: 8px; font-size: var(--label); font-variant-numeric: tabular-nums; }
   .days small { font-size: var(--label); font-weight: 500; color: var(--ink-soft); }
   .days .icon { font-size: 20px; color: var(--ink-soft); }
   .days b { font-weight: 600; min-width: 4.2em; text-align: right; }
@@ -125,6 +127,7 @@ body {
   [data-layout="tiny"] { flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
   [data-layout="tiny"] .now { flex-direction: column; gap: 4px; }
   [data-layout="tiny"] .now .icon { font-size: 20px; }
+  [data-layout="tiny"] .summary { margin: 0; }
   [data-layout="tiny"] .summary, [data-layout="tiny"] .chart, [data-layout="tiny"] .week { display: none; }
   [data-layout="pill"] { flex-direction: row; align-items: center; }
   [data-layout="pill"] .now { flex: 1 1 auto; min-width: 0; gap: 8px; }
@@ -146,28 +149,33 @@ body {
   [data-layout="row"] .chart { margin-block: calc(var(--pad-controls) - var(--pad)); }
   [data-layout="row"] .now .icon { font-size: 24px; }
   [data-layout="row"] .summary, [data-layout="row"] .week { display: none; }
+  [data-layout="row"] .chart { min-width: 50%; }
+  [data-layout="pill"] .place, [data-layout="row"] .place { white-space: normal; }
   [data-layout="column"] { padding-block: 16px; align-items: center; text-align: center; gap: 12px; }
-  [data-layout="column"] .now { flex-direction: column; gap: 8px; }
+  [data-layout="column"] .now { flex-direction: column; gap: 8px; max-width: 100%; }
   [data-layout="column"] .now .icon { font-size: 24px; }
-  [data-layout="column"] .summary { margin: 0; text-align: center; gap: 4px; }
-  [data-layout="column"] .condition { font-size: var(--label); white-space: normal; }
+  [data-layout="column"] .summary { margin: 0; text-align: center; gap: 4px; max-width: 100%; }
+  [data-layout="column"] .condition { font-size: var(--label); }
+  [data-layout="column"] .condition, [data-layout="column"] .place { white-space: normal; }
   [data-layout="column"] .range { font-size: var(--label); display: flex; flex-direction: column; gap: 4px; }
   [data-layout="column"] .range .separator, [data-layout="column"] .chart, [data-layout="column"] .week { display: none; }
   [data-layout="column"] .days { align-self: stretch; }
-  [data-layout="column"] .days div { grid-template-columns: 1fr auto; }
   [data-layout="column"] .days b { min-width: 0; }
   [data-layout="column"] .days small { text-align: left; }
+  [data-layout="column"] .days.stacked { gap: 10px; }
+  [data-layout="column"] .days.stacked div { grid-auto-flow: row; justify-items: center; gap: 2px; line-height: 1; }
   [data-layout="narrow"] { gap: 12px; }
   [data-layout="narrow"] .now {
-    display: grid; grid-template: "temp icon" auto "condition range" auto / minmax(0, 1fr) auto; gap: 12px 8px;
+    display: grid; grid-template: "temp icon" auto "summary summary" auto / minmax(0, 1fr) auto; gap: 12px 8px;
   }
   [data-layout="narrow"] .now .icon { grid-area: icon; font-size: 32px; align-self: center; justify-self: end; margin-right: -0.083em; }
   [data-layout="narrow"] .temp { grid-area: temp; align-self: center; margin: 1px 0 0 -0.05em; }
-  [data-layout="narrow"] .summary { display: contents; }
-  [data-layout="narrow"] .condition { grid-area: condition; align-self: baseline; text-align: left; }
-  [data-layout="narrow"] .range { grid-area: range; align-self: baseline; }
+  [data-layout="narrow"] .summary {
+    grid-area: summary; margin: 0; flex-flow: row wrap; justify-content: space-between; align-items: baseline; gap: 6px 8px; text-align: left;
+  }
+  [data-layout="narrow"] .condition { white-space: normal; }
   [data-layout="narrow"] .rain, [data-layout="narrow"] .place, [data-layout="narrow"] .week { display: none; }
-  .slots { flex: 1 1 auto; min-height: 0; display: flex; justify-content: space-between; align-items: flex-end; }
+  .slots { flex: 1 1 auto; display: flex; justify-content: space-between; align-items: flex-end; }
   .slot { display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
   .slot small { font-size: var(--label); font-weight: 500; line-height: 1; color: var(--ink-soft); }
   .now-slot small { color: var(--accent); font-weight: 600; }
@@ -241,7 +249,7 @@ const now = new Date(widget.now);
 const TEXTS = {
   en: {
     refresh: 'Refresh weather', forecast: (place) => `Forecast for ${place}`, search: 'weather',
-    setLocation: 'Set location', location: 'Location', forWeather: 'for the weather', setLocationLabel: 'Set location for the weather',
+    setLocation: 'Set location', location: 'Place', forWeather: 'for the weather', setLocationLabel: 'Set location for the weather',
     noData: 'No weather data yet', load: 'Load', loadLabel: 'Load weather', asOf: (time) => `As of ${time}`, now: 'Now',
     rain: 'Rain', snow: 'Snow', allDay: (what) => `${what} all day`,
     until: (what, time, tomorrow) => `${what} until ${time}${tomorrow ? ' tomorrow' : ''}`,
@@ -300,10 +308,27 @@ const panel = document.querySelector('.panel');
 
 function message(icon, title, short, detail, action, label) {
   content.innerHTML = `<div class="empty">${svg(icon)}<div><strong></strong><span></span></div></div>`;
-  text(content.querySelector('strong'), WC === 1 ? short : title);
-  text(content.querySelector('span'), detail);
+  const empty = content.firstChild;
+  const heading = text(content.querySelector('strong'), WC === 1 ? short : title);
+  const more = text(content.querySelector('span'), detail);
   panel.dataset.action = action;
   panel.setAttribute('aria-label', label);
+  if (WC === 1) return;
+  const glyph = empty.firstChild;
+  fonts.then(() => {
+    const room = empty.getBoundingClientRect(), style = getComputedStyle(empty);
+    const pad = (side) => parseFloat(style['padding' + side]) - 0.5;
+    const boxes = () => [...empty.children].filter((part) => part.getClientRects().length).map((part) => part.getBoundingClientRect());
+    const wide = () => boxes().some((box) => box.left < room.left + pad('Left') || box.right > room.right - pad('Right'));
+    const over = () => wide() || boxes().some((box) => box.top < room.top + pad('Top') || box.bottom > room.bottom - pad('Bottom'));
+    if (wide()) text(heading, short);
+    const steps = [() => { more.style.display = 'none'; }, () => { glyph.style.display = 'none'; },
+      () => { text(heading, short); glyph.style.display = ''; }, () => { glyph.style.display = 'none'; }];
+    for (const step of steps) {
+      if (!over()) break;
+      step();
+    }
+  });
 }
 
 const weather = widget.weather;
@@ -321,25 +346,34 @@ function render(weather) {
   document.querySelector('#now-icon path').setAttribute('d', ICONS[iconOf(current.condition, current.isDay)]);
   const temp = document.getElementById('temp');
   temp.replaceChildren(make('span', '', degrees(current.temperature)));
-  document.getElementById('condition').textContent = current.label;
+  const condition = text(document.getElementById('condition'), current.label);
+  const range = document.getElementById('range');
   if (today) {
-    document.getElementById('range').innerHTML =
-      `<b>${degrees(today.max)}</b><span class="separator"> / </span><span>${degrees(today.min)}</span>`;
+    range.innerHTML = `<b>${degrees(today.max)}</b><span class="separator"> / </span><span>${degrees(today.min)}</span>`;
   }
+  const summary = document.querySelector('.summary');
   const place = document.getElementById('place');
   const updated = new Date(weather.updated);
   const stale = now - updated > 3 * 3600 * 1000;
   panel.dataset.action = stale ? 'refresh' : 'url:https://www.google.com/search?q=' + encodeURIComponent(`${T.search} ${weather.place}`);
   panel.setAttribute('aria-label', stale ? T.refresh : T.forecast(weather.place));
+  let forms = [];
   if (stale) {
-    const day = now - updated > 20 * 3600 * 1000 ? new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(updated) + ' ' : '';
-    place.textContent = T.asOf(day + clock.format(updated));
+    const day = now - updated > 20 * 3600 * 1000 ? new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(updated) : '';
+    const when = (day ? day + ' ' : '') + clock.format(updated);
+    forms = [T.asOf(when), when, day || when];
+    place.textContent = forms[0];
     place.classList.add('stale');
     place.style.display = 'block';
-    if (mode === 'regular' || mode === 'pill' || mode === 'strip') document.getElementById('condition').style.display = 'none';
     if (mode === 'narrow') {
-      text(document.getElementById('condition'), place.textContent).classList.add('stale');
+      text(condition, place.textContent).classList.add('stale');
       place.style.display = 'none';
+    } else if (mode !== 'large' && mode !== 'tall' && mode !== 'column') {
+      condition.style.display = 'none';
+    }
+    if (mode === 'tiny' || mode === 'pill' || mode === 'row') {
+      range.style.display = 'none';
+      summary.style.display = 'flex';
     }
   } else {
     place.textContent = weather.place;
@@ -349,33 +383,101 @@ function render(weather) {
   if (sentence && (mode === 'regular' || mode === 'large' || mode === 'tall')) {
     text(rain, sentence);
     rain.hidden = false;
-    if (mode === 'regular') document.getElementById('range').style.display = 'none';
+    if (mode === 'regular') range.style.display = 'none';
   }
   const sizes = { tiny: 22, pill: 24, strip: 24, row: 24, column: 28, narrow: 32, regular: 36, large: 36, tall: 44 };
   temp.style.fontSize = (sizes[mode] / CAP).toFixed(1) + 'px';
   fonts.then(() => {
     const row = document.querySelector('.now');
+    const icon = document.getElementById('now-icon');
+    const style = getComputedStyle(content);
+    const inner = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const bottom = content.getBoundingClientRect().bottom - parseFloat(style.paddingBottom);
+    const extent = (line) => {
+      const span = document.createRange();
+      span.selectNodeContents(line);
+      return span.getBoundingClientRect();
+    };
+    const fits = (line, most = 2) => {
+      const box = line.getBoundingClientRect(), ink = extent(line);
+      return ink.left >= box.left - 0.01 && ink.right <= box.right + 0.01
+        && box.height < (most + 0.5) * parseFloat(getComputedStyle(line).lineHeight);
+    };
+    const shorten = (line, done) => {
+      for (const form of forms) {
+        text(line, form);
+        if (done()) break;
+      }
+    };
     if (mode === 'tiny' || mode === 'column') {
-      const style = getComputedStyle(content);
-      const inner = content.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       temp.style.fontSize = Math.min(sizes[mode] / CAP, fitSize(temp, inner, sizes[mode])).toFixed(1) + 'px';
+      if (stale && mode === 'tiny') {
+        icon.style.display = 'none';
+        shorten(place, () => extent(place).width <= inner + 0.01);
+      }
+      if (mode === 'column') {
+        if (!fits(condition, Infinity)) condition.style.display = 'none';
+        const short = () => row.getBoundingClientRect().bottom > bottom + 2;
+        for (const part of [condition, range, stale && icon]) {
+          if (!short()) break;
+          if (part) part.style.display = 'none';
+        }
+        if (stale) shorten(place, () => fits(place, 3) && !short());
+      }
       return;
     }
-    const icon = document.getElementById('now-icon');
+    const lines = () => [...summary.children].filter((line) => line.getClientRects().length && (line !== place || stale));
     const tight = () => (mode === 'narrow'
       ? temp.firstChild.getBoundingClientRect().right + 8 > icon.getBoundingClientRect().left
-      : row.scrollWidth > row.clientWidth);
-    if (mode !== 'narrow' && tight()) icon.style.display = 'none';
-    let size = parseFloat(getComputedStyle(temp).fontSize);
-    while (tight() && size > 24) temp.style.fontSize = (size -= 2) + 'px';
+      : row.scrollWidth > row.clientWidth || !lines().every((line) => fits(line)));
+    const full = sizes[mode] / CAP;
+    let size = full;
+    const shrink = (least) => {
+      while (tight() && size > least) temp.style.fontSize = (size = Math.max(least, size - 1)) + 'px';
+    };
+    if (mode !== 'narrow') {
+      // Short of room, the temperature shrinks a little, then the icon goes, then lines get smaller or wrap.
+      shrink(full * 0.85);
+      if (tight()) {
+        icon.style.display = 'none';
+        temp.style.fontSize = (size = full) + 'px';
+        shrink(full * 0.85);
+      }
+      if (tight() && mode === 'strip') condition.style.fontSize = 'var(--label)';
+      else if (tight()) lines().forEach((line) => { line.style.whiteSpace = 'normal'; });
+    }
+    shrink(24);
+    if (mode === 'pill' && tight() && !stale) {
+      summary.style.display = 'none';
+      row.style.justifyContent = 'center';
+    }
+    if (stale && mode !== 'narrow' && tight()) shorten(place, () => !tight());
+    if (mode === 'narrow') {
+      const slots = content.querySelector('.slots');
+      const widths = () => [...slots.children].reduce((sum, slot) => sum + slot.offsetWidth + 8, -8);
+      while (slots.children.length > 2 && widths() > slots.clientWidth) slots.lastChild.remove();
+      const steps = [
+        () => slots.querySelectorAll('.icon').forEach((part) => part.remove()),
+        () => slots.remove(),
+        () => { range.style.display = 'none'; },
+        () => { if (!stale) condition.style.display = 'none'; },
+      ];
+      for (const step of steps) {
+        if ((slots.isConnected ? slots : row).getBoundingClientRect().bottom <= bottom + 0.5) break;
+        step();
+      }
+    }
   });
-  if ((mode === 'column' || mode === 'narrow') && HC >= 3) drawDays(weather.daily.slice(1, mode === 'narrow' && HC === 3 ? 4 : 7));
   const week = document.getElementById('week');
-  if (mode === 'large' || mode === 'tall') drawWeek(week, weather.daily);
-  else week.remove();
+  if (mode !== 'large' && mode !== 'tall') week.remove();
   if (mode === 'narrow') drawSlots(weather.hourly);
-  else if (HOURS[mode]) fonts.then(() => drawChart(weather.hourly.slice(0, HOURS[mode]), weather.daily));
-  else document.getElementById('chart').remove();
+  else if (HOURS[mode]) {
+    fonts.then(() => {
+      if (week.isConnected) drawWeek(week, weather.daily);
+      drawChart(weather.hourly.slice(0, HOURS[mode]), weather.daily);
+    });
+  } else document.getElementById('chart').remove();
+  if ((mode === 'column' || mode === 'narrow') && HC >= 3) drawDays(weather.daily.slice(1, mode === 'narrow' && HC === 3 ? 4 : 7));
 }
 
 function rainSentence(hourly) {
@@ -428,33 +530,50 @@ function drawDays(days) {
     list.append(row);
   }
   content.append(list);
-  const trim = () => {
+  fonts.then(() => {
+    if (list.scrollWidth > list.clientWidth) {
+      if (mode === 'column') list.classList.add('stacked');
+      else list.querySelectorAll('.icon').forEach((icon) => icon.remove());
+    }
     const bottom = content.getBoundingClientRect().bottom - parseFloat(getComputedStyle(content).paddingBottom);
-    while (list.children.length > 1 && list.lastElementChild.getBoundingClientRect().bottom > bottom + 0.5) list.lastChild.remove();
-  };
-  trim();
-  fonts.then(trim);
+    while (list.children.length && list.lastElementChild.getBoundingClientRect().bottom > bottom + 0.5) list.lastChild.remove();
+    if (!list.children.length) list.remove();
+  });
 }
 
 function drawWeek(week, daily) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const nameOf = (day) => weekday.format(new Date(day.date + 'T12:00:00')).replace('.', '');
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
   const todayName = relative.charAt(0).toLocaleUpperCase(locale) + relative.slice(1);
   const days = daily.slice(0, 7);
-  const tall = mode === 'tall';
   const weekLow = Math.min(...days.map((day) => day.min)), weekHigh = Math.max(...days.map((day) => day.max));
   const BAR = 40;
   const offset = (value) => (weekHigh - value) / Math.max(weekHigh - weekLow, 1) * BAR;
-  week.innerHTML = days.map((day, index) => {
-    const name = index === 0 ? todayName : weekday.format(new Date(day.date + 'T12:00:00')).replace('.', '');
-    let temps = `<div class="day-temps"><b>${degrees(day.max)}</b><span>${degrees(day.min)}</span></div>`;
-    if (tall) {
-      const top = offset(day.max), bottom = Math.max(offset(day.min), top + 6);
-      temps = `<div class="day-range"><b>${degrees(day.max)}</b><div class="track">`
-        + `<i style="top:${top.toFixed(1)}px;height:${(bottom - top).toFixed(1)}px"></i></div><span>${degrees(day.min)}</span></div>`;
-    }
-    return `<div class="day"><div class="day-name">${name}</div>${svg(iconOf(day.condition))}${temps}</div>`;
-  }).join('');
+  const draw = (bars) => {
+    week.innerHTML = days.map((day, index) => {
+      let temps = `<div class="day-temps"><b>${degrees(day.max)}</b><span>${degrees(day.min)}</span></div>`;
+      if (bars) {
+        const top = offset(day.max), bottom = Math.max(offset(day.min), top + 6);
+        temps = `<div class="day-range"><b>${degrees(day.max)}</b><div class="track">`
+          + `<i style="top:${top.toFixed(1)}px;height:${(bottom - top).toFixed(1)}px"></i></div><span>${degrees(day.min)}</span></div>`;
+      }
+      return `<div class="day"><div class="day-name">${index ? nameOf(day) : todayName}</div>${svg(iconOf(day.condition))}${temps}</div>`;
+    }).join('');
+  };
+  draw(mode === 'tall');
+  if (mode === 'tall' && document.getElementById('chart').clientHeight < 64) draw(false);
+  const crowded = () => {
+    const box = week.getBoundingClientRect();
+    const cells = [...week.children].map((day) => [...day.children].map((part) => part.getBoundingClientRect()));
+    return cells.some((parts, index) => parts.some((part, row) => part.left < box.left - 0.5 || part.right > box.right + 0.5
+      || (index + 1 < cells.length && cells[index + 1][row].left - part.right < 8)));
+  };
+  if (crowded()) text(week.querySelector('.day-name'), nameOf(days[0]));
+  while (crowded() && week.children.length > 3) {
+    week.lastChild.remove();
+    week.style.gridTemplateColumns = `repeat(${week.children.length}, 1fr)`;
+  }
 }
 
 function monotone(points) {
@@ -490,9 +609,14 @@ function monotone(points) {
 
 function drawChart(hourly, daily) {
   const chart = document.getElementById('chart');
-  if (hourly.length < 2) { chart.remove(); return; }
   const width = chart.clientWidth, height = chart.clientHeight;
-  const compact = mode === 'row', withSun = mode === 'large' || mode === 'tall';
+  if (hourly.length < 2 || (mode !== 'row' && height < 36)) { chart.remove(); return; }
+  const RAIN = 20;
+  const wet = hourly.some((hour) => (hour.precipitationProbability || 0) >= RAIN);
+  const rainMax = Math.round(Math.max(8, Math.min(16, height * 0.15)));
+  // A chart with less than 16 px of curve above the rain and the hours takes the row's compact form.
+  const compact = mode === 'row' || height - 41 - (wet ? rainMax + 5 : 0) < 16;
+  const withSun = mode === 'large' || mode === 'tall';
   const measure = document.createElement('canvas').getContext('2d');
   const textWidth = (text, font) => { measure.font = font + ' "Google Sans Flex"'; return measure.measureText(text).width; };
   const every = withSun ? 6 : 3;
@@ -501,13 +625,11 @@ function drawChart(hourly, daily) {
   const right = width - Math.max(6, textWidth(hourText(hourly.length - 1), '550 11px') / 2);
   const step = (right - left) / (hourly.length - 1);
   const xOf = (index) => left + index * step;
-  const RAIN = 20;
-  const rainy = !compact && hourly.some((hour) => (hour.precipitationProbability || 0) >= RAIN);
+  const rainy = !compact && wet;
   const textTop = compact ? 4 : -8, baseline = height - (compact ? 5 : 1);
   const rainBottom = baseline + 1 - (compact ? 11 : 13) - (compact ? 3 : 6);
-  const rainMax = rainy ? Math.round(Math.max(8, Math.min(16, height * 0.15))) : 0;
   const top = compact ? 4 : 18;
-  const bottom = rainBottom - rainMax - (compact ? 3 : rainy ? 9 : 4);
+  const bottom = Math.max(top, rainBottom - (rainy ? rainMax + 9 : compact ? 3 : 4));
   const temps = hourly.map((hour) => hour.temperature);
   const low = Math.min(...temps), high = Math.max(...temps);
   const scale = (bottom - top) / Math.max(high - low, 1);

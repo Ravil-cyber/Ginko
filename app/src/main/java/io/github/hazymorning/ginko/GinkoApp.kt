@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import androidx.core.content.edit
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -56,17 +57,15 @@ open class GinkoApp : Application() {
     lateinit var graph: AppGraph
         private set
 
-    private var theme = ""
-
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
         // Must run before anything enqueues work; see PendingWorkKeeper.
         PendingWorkKeeper.schedule(this)
-        theme = themeFingerprint()
         val graph = graph
         // Re-render widgets whose templates an app update changed.
         graph.scope.launch { graph.renderWidgetsUsing(graph.templatesPrepared.await()) }
+        checkTheme()
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) {
@@ -81,16 +80,33 @@ open class GinkoApp : Application() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        checkTheme()
+    }
+
+    /** Renders the widgets again when the theme changed, also while the app was not running. */
+    private fun checkTheme() {
         val current = themeFingerprint()
-        if (current != theme) {
-            theme = current
-            RenderWorker.enqueue(this, widgetIds = null, force = false)
+        graph.scope.launch(Dispatchers.IO) {
+            val state = getSharedPreferences(STATE, MODE_PRIVATE)
+            val last = state.getString(KEY_THEME, null)
+            if (last == current) return@launch
+            state.edit { putString(KEY_THEME, current) }
+            if (last != null) RenderWorker.enqueue(this@GinkoApp, widgetIds = null, force = false)
         }
     }
 
-    private fun themeFingerprint(): String =
-        "night=${resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK};" +
+    /** Night mode and system colors for templates, and the font that widget messages are laid out for. */
+    private fun themeFingerprint(): String {
+        val configuration = resources.configuration
+        return "night=${configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK};" +
+            "font=${configuration.fontScale};weight=${configuration.fontWeightAdjustment};" +
             SystemColors.cssVariables(this, dark = false) + SystemColors.cssVariables(this, dark = true)
+    }
+
+    private companion object {
+        const val STATE = "state"
+        const val KEY_THEME = "theme"
+    }
 }
 
 class AppGraph(private val context: Context) {

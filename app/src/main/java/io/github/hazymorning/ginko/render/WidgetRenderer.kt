@@ -13,6 +13,7 @@ class WidgetRenderer(
     private val context: Context,
     private val appIcons: AppIcons,
     private val homeAssistantImages: HaImages,
+    private val device: () -> DeviceData = { DeviceData.read(context) },
 ) {
     private val queue = Mutex()
     private var liveUpdates = false
@@ -57,7 +58,7 @@ class WidgetRenderer(
 
     private fun compose(request: RenderRequest, token: Long): String = PageDocument.compose(
         template = request.html,
-        device = DeviceData.read(context),
+        device = device(),
         size = request.size,
         dark = request.dark,
         async = request.async,
@@ -125,6 +126,7 @@ class WidgetRenderer(
                         messages = session.pageMessages,
                         blocked = session.blocked(outcome.report),
                         nodes = sourceNodes(outcome.report, density, widthPx, heightPx),
+                        cut = cutSides(outcome.report),
                     )
                 }
 
@@ -180,6 +182,10 @@ class WidgetRenderer(
                 .cssRectToPx(element.x, element.y, element.width, element.height, density, widthPx, heightPx)
                 ?.let { bounds -> ActionElement(bounds, element.label, element.data) }
         }
+
+    private fun cutSides(report: ReadyReport): Set<Side> = report.cut.mapNotNullTo(mutableSetOf()) { name ->
+        Side.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }
 
     private fun sourceNodes(report: ReadyReport, density: Float, widthPx: Int, heightPx: Int): List<SourceNode> =
         report.nodes.mapNotNull { node ->

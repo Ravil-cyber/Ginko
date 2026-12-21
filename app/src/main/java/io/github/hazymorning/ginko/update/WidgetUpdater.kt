@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.SystemClock
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import androidx.webkit.WebViewCompat
 import io.github.hazymorning.ginko.R
 import io.github.hazymorning.ginko.ha.HaError
@@ -80,7 +81,14 @@ class WidgetUpdater(
 
     private val failures = ConcurrentHashMap<Int, Failure>()
 
-    private class Failure(val kind: String, val at: Long, val count: Int, val homeAssistant: Boolean)
+    /** [asMessage]: shown as a message, as no frames were stored to show it on. */
+    private class Failure(
+        val kind: String,
+        val at: Long,
+        val count: Int,
+        val homeAssistant: Boolean,
+        val asMessage: Boolean,
+    )
 
     fun placedWidgetIds(): List<Int> = WidgetProvider.placedWidgetIds(context)
 
@@ -112,13 +120,23 @@ class WidgetUpdater(
         val info = record?.let { templates.info(it.templateId) }
         val source = info?.let { templates.source(it.id) }
         if (record == null || info == null || source == null) {
-            showMessage(widgetId, context.getString(R.string.widget_tap_to_set_up), setupTap(widgetId))
+            showMessage(
+                widgetId,
+                context.getString(R.string.widget_tap_to_set_up),
+                R.drawable.ic_touch_app,
+                setupTap(widgetId),
+            )
             return
         }
         val features = TemplateFeatures.of(source)
         val permissions = TemplatePermissions.forRender(info.permissions)
         if (TemplatePermissions.lacksDataPermission(features, permissions)) {
-            showMessage(widgetId, context.getString(R.string.widget_needs_permission), permissionTap(widgetId, info.id))
+            showMessage(
+                widgetId,
+                context.getString(R.string.widget_needs_permission),
+                R.drawable.ic_shield,
+                permissionTap(widgetId, info.id),
+            )
             return
         }
         val rendered = homeAssistant.document(source, features, permissions.homeAssistant, retryNow = force)
@@ -127,7 +145,12 @@ class WidgetUpdater(
                 is HaRender.Ready -> rendered.document
 
                 HaRender.NotConfigured -> {
-                    showMessage(widgetId, context.getString(R.string.needs_home_assistant), settingsTap(widgetId))
+                    showMessage(
+                        widgetId,
+                        context.getString(R.string.needs_home_assistant),
+                        R.drawable.ic_home,
+                        settingsTap(widgetId),
+                    )
                     return
                 }
 
@@ -138,8 +161,7 @@ class WidgetUpdater(
                 }
             }
         val data = widgetData.forTemplate(features, permissions, userAsked = force)
-        val options = manager.getAppWidgetOptions(widgetId)
-        val sizes = WidgetSizes.from(options).ifEmpty { listOfNotNull(defaultSize(widgetId)) }
+        val sizes = sizes(widgetId)
         // The widget was removed while this update waited.
         if (sizes.isEmpty()) return
         val night = isNight()
@@ -213,13 +235,13 @@ class WidgetUpdater(
                 "error",
                 WidgetErrorActivity.intent(context, widgetId, templateId, message, homeAssistant = false),
             )
-        showMessage(widgetId, context.getString(R.string.widget_error_tap), tap)
+        showMessage(widgetId, context.getString(R.string.widget_error_tap), R.drawable.ic_error_circle, tap)
     }
 
-    private suspend fun showMessage(widgetId: Int, text: String, tap: PendingIntent) {
+    private suspend fun showMessage(widgetId: Int, text: String, @DrawableRes icon: Int, tap: PendingIntent) {
         failures.remove(widgetId)
         shown.remove(widgetId)
-        push(widgetId, views.message(text, tap))
+        push(widgetId, views.message(text, icon, tap, sizes(widgetId)))
         // Last: on a full disk the write fails, and the message must show all the same.
         widgets.invalidate(widgetId)
     }
@@ -278,20 +300,27 @@ class WidgetUpdater(
     ) {
         val last = failures[widgetId]
         val repeated = last?.kind == kind
+        // A repeat leaves frames as they are, but fits a message again to the widget and the font size as they are now.
+        val frames = if (repeated) null else snapshots.load(widgetId)
+        val asMessage = if (repeated) last.asMessage else frames == null
         val count = if (repeated) last.count + 1 else 1
-        failures[widgetId] = Failure(kind, SystemClock.elapsedRealtime(), count, homeAssistant)
+        failures[widgetId] = Failure(kind, SystemClock.elapsedRealtime(), count, homeAssistant, asMessage)
         shown.remove(widgetId)
-        if (!repeated) {
+        if (!repeated || asMessage) {
             val tap =
                 intents.forAppScreen(
                     widgetId,
                     "error",
                     WidgetErrorActivity.intent(context, widgetId, info.id, message, homeAssistant),
                 )
-            val frames = snapshots.load(widgetId)
             val content =
                 if (frames == null) {
-                    views.message(context.getString(R.string.widget_error_tap), tap)
+                    views.message(
+                        context.getString(R.string.widget_error_tap),
+                        R.drawable.ic_error_circle,
+                        tap,
+                        sizes(widgetId),
+                    )
                 } else {
                     views.content(widgetId, frames, errorTap = tap, tapContext(info))
                 }
@@ -317,7 +346,7 @@ class WidgetUpdater(
     private fun permissionTap(widgetId: Int, templateId: String) = intents.forAppScreen(
         widgetId,
         "permission",
-        MainActivity.editorIntent(context, templateId, context.getString(R.string.permission_needed_message)),
+        MainActivity.editorIntent(context, templateId, context.getString(R.string.permission_needed_message), widgetId),
     )
 
     private fun isNight(): Boolean =
@@ -332,10 +361,13 @@ class WidgetUpdater(
         return sizes.joinToString { "${grid.cells(it)}" }
     }
 
+    private fun sizes(widgetId: Int): List<WidgetSize> =
+        WidgetSizes.from(manager.getAppWidgetOptions(widgetId)).ifEmpty { listOfNotNull(defaultSize(widgetId)) }
+
+    /** For launchers that report no size yet: the size a new widget gets. */
     private fun defaultSize(widgetId: Int): WidgetSize? {
-        val density = context.resources.displayMetrics.density
-        val info = manager.getAppWidgetInfo(widgetId) ?: return null
-        return WidgetSize(info.minWidth / density, info.minHeight / density)
+        manager.getAppWidgetInfo(widgetId) ?: return null
+        return WidgetSizes.newWidget(WidgetSizes.grid(context), context.resources.configuration)
     }
 
     private companion object {

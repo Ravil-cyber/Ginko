@@ -203,11 +203,17 @@
     <string name="intent_attribute_package" translatable="false">data-intent-package</string>
     <string name="intent_attribute_class" translatable="false">data-intent-class</string>
     <string name="intent_attribute_extras">data-intent-extras (JSON)</string>
-    <string name="preview_size">%1$d × %2$d</string>
+    <string name="preview_cells">%1$d × %2$d</string>
+    <string name="preview_cells_landscape">%1$d × %2$d in landscape</string>
+    <string name="preview_size_dp">%1$d × %2$d dp</string>
+    <string name="preview_size_this">This widget</string>
+    <string name="preview_size_yours">Your widget</string>
+    <string name="preview_size_new">New widget</string>
     <string name="preview_description">Widget preview</string>
     <string name="preview_hotspots">Tap areas: %1$d/%2$d</string>
     <string name="preview_dark">Dark</string>
     <string name="preview_light">Light</string>
+    <string name="preview_landscape">Landscape</string>
     <string name="preview_large">Large preview</string>
     <string name="preview_needs_permission">Needs a permission. See above.</string>
     <string name="hotspot_app">Open app: %1$s</string>
@@ -251,6 +257,13 @@
     <string name="tap_edit">Change what this area does</string>
     <string name="needs_home_assistant">Needs Home Assistant</string>
     <string name="warning_refresh_invalid">widget-refresh: “%1$s” isn’t a number of seconds, so it’s ignored.</string>
+    <string name="warning_cut_off">At %1$s, text is cut off %2$s. Adjust the template, or make the widget bigger on your home screen.</string>
+    <string name="side_left">on the left</string>
+    <string name="side_right">on the right</string>
+    <string name="side_top">at the top</string>
+    <string name="side_bottom">at the bottom</string>
+    <string name="side_list">%1$s, %2$s</string>
+    <string name="side_list_last">%1$s and %2$s</string>
     <string name="warning_ha_source">The preview shows the template without Home Assistant data. %1$s</string>
     <string name="warning_ha_last_render">The preview shows the last known state from Home Assistant. %1$s</string>
     <string name="warning_too_many_actions">More elements with data-action (%1$d) than tap areas (%2$d): only the first ones can be tapped in the widget.</string>

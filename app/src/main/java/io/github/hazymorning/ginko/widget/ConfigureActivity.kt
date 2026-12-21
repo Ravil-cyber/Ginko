@@ -118,8 +118,9 @@ private fun ConfigureNavigation(widgetId: Int, onApplied: (liveUpdates: Boolean)
             EditorScreen(
                 templateId = entry.toRoute<EditorRoute>().templateId,
                 widgetError = null,
+                widgetId = widgetId,
                 laterWidgetError = null,
-                onLaterWidgetErrorShown = {},
+                onLaterWidgetShown = {},
                 onBack = { navController.popBackStack() },
             )
         }

@@ -8,6 +8,7 @@ import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.DrawableRes
 import io.github.hazymorning.ginko.R
 import io.github.hazymorning.ginko.render.ActionElement
 import io.github.hazymorning.ginko.render.WidgetSize
@@ -31,13 +32,29 @@ class WidgetViews(private val context: Context, private val intents: ActionInten
         return bySize.values.singleOrNull() ?: RemoteViews(bySize)
     }
 
-    fun message(text: String, tap: PendingIntent): RemoteViews =
-        RemoteViews(context.packageName, R.layout.widget).apply {
-            HOTSPOT_IDS.forEach { setViewVisibility(it, View.GONE) }
-            setViewVisibility(R.id.widget_error, View.GONE)
-            setViewVisibility(R.id.widget_placeholder, View.VISIBLE)
-            setTextViewText(R.id.widget_placeholder_text, text)
-            setOnClickPendingIntent(R.id.widget_placeholder, tap)
+    /**
+     * The message, centered: in the largest text that fits whole, with its icon where there is room, else the icon
+     * alone. Fitted to each size the launcher reports, and to the sizes between, as while the widget is resized.
+     */
+    fun message(text: String, @DrawableRes icon: Int, tap: PendingIntent, sizes: List<WidgetSize>): RemoteViews =
+        RemoteViews(
+            MessageFit(context, text)
+                .forms(sizes.map { SizeF(it.widthDp, it.heightDp) })
+                .mapValues { (_, form) -> messageViews(form, text, icon, tap) },
+        )
+
+    private fun messageViews(form: MessageFit.Form?, text: String, @DrawableRes icon: Int, tap: PendingIntent) =
+        RemoteViews(context.packageName, form?.layout ?: R.layout.widget_message_icon).apply {
+            if (form?.layout != R.layout.widget_message_text) setImageViewResource(R.id.widget_message_icon, icon)
+            if (form == null) {
+                setContentDescription(R.id.widget_message, text)
+            } else {
+                setTextViewText(R.id.widget_message_text, text)
+                setTextViewTextSize(R.id.widget_message_text, TypedValue.COMPLEX_UNIT_SP, form.textSp)
+                // Should the home screen's font run wider, the text ends in an ellipsis rather than spill.
+                setInt(R.id.widget_message_text, "setMaxLines", form.lines)
+            }
+            setOnClickPendingIntent(R.id.widget_message, tap)
         }
 
     private fun frameViews(
@@ -48,7 +65,6 @@ class WidgetViews(private val context: Context, private val intents: ActionInten
         taps: TapContext,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget)
-        views.setViewVisibility(R.id.widget_placeholder, View.GONE)
         val light = frame.light
         val dark = frame.dark
         if (light != null && dark != null) {
@@ -91,6 +107,15 @@ class WidgetViews(private val context: Context, private val intents: ActionInten
 
     companion object {
         private const val PX = TypedValue.COMPLEX_UNIT_PX
+
+        /** Until the first render, and for the moment after a template is chosen. */
+        fun loading(context: Context): RemoteViews =
+            RemoteViews(context.packageName, R.layout.widget_message_icon).apply {
+                // Home screens may reuse the views of a message in the same layout, with its icon, text and tap.
+                setImageViewResource(R.id.widget_message_icon, R.drawable.ic_widgets_rounded)
+                setContentDescription(R.id.widget_message, context.getString(R.string.widget_loading))
+                setOnClickPendingIntent(R.id.widget_message, null)
+            }
 
         val HOTSPOT_IDS =
             intArrayOf(
