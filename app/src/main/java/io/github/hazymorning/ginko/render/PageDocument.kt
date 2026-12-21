@@ -590,7 +590,7 @@ object PageDocument {
               acceptNode: (node) => {
                 if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
                 const name = node.localName;
-                const skipped = node.namespaceURI !== 'http://www.w3.org/1999/xhtml' || name === 'head' ||
+                const skipped = !(node instanceof HTMLElement) || name === 'head' ||
                   name === 'script' || name === 'style' || name === 'template';
                 return skipped ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
               },
