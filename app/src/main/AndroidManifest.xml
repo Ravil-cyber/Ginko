@@ -86,6 +86,90 @@
         </receiver>
 
         <receiver
+            android:name=".widget.Widget1x1Provider"
+            android:exported="true"
+            android:label="@string/widget_name_1x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_1x1" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget2x1Provider"
+            android:exported="true"
+            android:label="@string/widget_name_2x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_2x1" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget3x2Provider"
+            android:exported="true"
+            android:label="@string/widget_name_3x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_3x2" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget4x1Provider"
+            android:exported="true"
+            android:label="@string/widget_name_4x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_4x1" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget5x1Provider"
+            android:exported="true"
+            android:label="@string/widget_name_5x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x1" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget5x2Provider"
+            android:exported="true"
+            android:label="@string/widget_name_5x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x2" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.Widget5x4Provider"
+            android:exported="true"
+            android:label="@string/widget_name_5x4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_5x4" />
+        </receiver>
+
+        <receiver
             android:name=".widget.ActionReceiver"
             android:exported="false" />
 
