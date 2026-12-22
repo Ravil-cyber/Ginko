@@ -45,7 +45,8 @@ object WidgetSizes {
         val expected = fixedCells(info.provider.className)?.let { (columns, rows) ->
             val screenWidth = configuration.smallestScreenWidthDp.toFloat().takeIf { it >= 240f }
                 ?: LauncherGrid.PHONE_WIDTH
-            LauncherGrid(screenWidthDp = screenWidth).size(columns, rows, turned(configuration))
+            LauncherGrid(screenWidthDp = screenWidth, phoneColumns = maxOf(4, columns))
+                .size(columns, rows, turned(configuration))
         }
         return from(manager.getAppWidgetOptions(widgetId), expected)
     }
@@ -67,15 +68,25 @@ object WidgetSizes {
     }
 
     fun grid(context: Context, placed: Map<Int, List<WidgetSize>> = placed(context)): LauncherGrid =
-        grid(placed.values, context.resources.configuration)
+        grid(
+            placed.values,
+            context.resources.configuration,
+            phoneColumns = if (placed.keys.any { fixedCells(context, it)?.first == 5 }) 5 else 4,
+        )
 
     /** Grid of the screen in use, from the sizes the widgets have there. */
-    fun grid(placed: Collection<List<WidgetSize>>, configuration: Configuration): LauncherGrid {
+    fun grid(
+        placed: Collection<List<WidgetSize>>,
+        configuration: Configuration,
+        phoneColumns: Int = 4,
+    ): LauncherGrid {
         val sizes =
             placed.mapNotNull { reported ->
                 onScreen(reported, configuration)?.let { listOf(it.upright, it.turned).distinct() }
             }
-        return LauncherGrid.measure(sizes, configuration.smallestScreenWidthDp.toFloat())
+        val screenWidth = configuration.smallestScreenWidthDp.toFloat().takeIf { it >= 240f }
+            ?: LauncherGrid.PHONE_WIDTH
+        return LauncherGrid.measure(sizes, screenWidth, phoneColumns)
     }
 
     /** Phones keep their home screen upright; larger screens turn it with the device. */
