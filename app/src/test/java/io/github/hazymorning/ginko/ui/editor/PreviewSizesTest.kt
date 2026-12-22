@@ -19,7 +19,7 @@ class PreviewSizesTest {
         val sizes = PreviewSizes.of(grid, turned = false, widgets = emptyList(), templateId = "t", widgetId = -1)
 
         assertThat(sizes.cells())
-            .containsExactly("1×1 OTHER", "2×1 OTHER", "2×2 NEW_WIDGET", "4×1 OTHER", "4×2 OTHER", "4×4 OTHER")
+            .containsExactly("1×1 OTHER", "2×1 OTHER", "2×2 NEW_WIDGET", "3×2 OTHER", "4×1 OTHER", "4×2 OTHER", "4×4 OTHER", "5×1 OTHER", "5×2 OTHER", "5×4 OTHER")
             .inOrder()
         assertThat(PreviewSizes.default(sizes, openedForWidget = false).size).isEqualTo(WidgetSize(161f, 159f))
     }
@@ -41,6 +41,9 @@ class PreviewSizesTest {
                 "4×1 OTHER",
                 "4×2 OTHER",
                 "4×4 OTHER",
+                "5×1 OTHER",
+                "5×2 OTHER",
+                "5×4 OTHER",
             ).inOrder()
         assertThat(sizes.single { it.columns == 3 && it.rows == 3 }.size).isEqualTo(other.size)
         assertThat(PreviewSizes.default(sizes, openedForWidget = true).kind).isEqualTo(Kind.THIS_WIDGET)
@@ -91,5 +94,15 @@ class PreviewSizesTest {
         val sizes = PreviewSizes.of(measured, turned = true, widgets = emptyList(), templateId = "t", widgetId = -1)
 
         assertThat(PreviewSizes.default(sizes, openedForWidget = false).size).isEqualTo(WidgetSize(324f, 112f))
+    }
+
+    @Test
+    fun `installed five by two uses actual launcher dimensions`() {
+        val widget = PlacedWidget(7, "t", WidgetSize(350f, 150f), fixedCells = 5 to 2)
+        val sizes = PreviewSizes.of(grid, false, listOf(widget), "t", 7)
+        val chosen = PreviewSizes.default(sizes, openedForWidget = true)
+        assertThat(chosen.columns to chosen.rows).isEqualTo(5 to 2)
+        assertThat(chosen.size).isEqualTo(widget.size)
+        assertThat(sizes.count { it.columns == 5 && it.rows == 2 }).isEqualTo(1)
     }
 }
