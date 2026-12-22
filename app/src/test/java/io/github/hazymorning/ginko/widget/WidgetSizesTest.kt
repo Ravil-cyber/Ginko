@@ -1,7 +1,10 @@
 package io.github.hazymorning.ginko.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Bundle
+import android.util.SizeF
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -79,6 +82,58 @@ class WidgetSizesTest {
         assertThat(parser.getAttributeIntValue(ANDROID, "targetCellHeight", 0)).isEqualTo(WidgetSizes.NEW_ROWS)
         val grid = LauncherGrid()
         assertThat(WidgetSizes.newWidget(grid, configuration(411, landscape = false))).isEqualTo(WidgetSize(161f, 159f))
+    }
+
+    @Test
+    fun `wide and large picker entries declare their own fixed sizes`() {
+        for ((resource, rows) in listOf(R.xml.widget_info_wide to 2, R.xml.widget_info_large to 4)) {
+            val parser = context.resources.getXml(resource)
+            while (parser.next() != XmlPullParser.START_TAG) continue
+            assertThat(parser.getAttributeIntValue(ANDROID, "targetCellWidth", 0)).isEqualTo(4)
+            assertThat(parser.getAttributeIntValue(ANDROID, "targetCellHeight", 0)).isEqualTo(rows)
+            parser.close()
+        }
+    }
+
+    private fun options(width: Int, height: Int, exact: SizeF): Bundle = Bundle().apply {
+        putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(exact))
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
+    }
+
+    @Test
+    fun `wide provider prefers actual exact size`() {
+        val expected = WidgetSize(351f, 159f)
+        val reported = WidgetSize(300f, 150f)
+        assertThat(WidgetSizes.from(options(320, 150, SizeF(300f, 150f)), expected)).containsExactly(reported)
+    }
+
+    @Test
+    fun `wide provider falls back to legacy dimensions when exact size is stale`() {
+        val expected = WidgetSize(351f, 159f)
+        assertThat(WidgetSizes.from(options(320, 150, SizeF(161f, 159f)), expected))
+            .containsExactly(WidgetSize(320f, 150f))
+    }
+
+    @Test
+    fun `large provider estimates requested size when launcher only reports two by two`() {
+        val expected = WidgetSize(351f, 349f)
+        assertThat(WidgetSizes.from(options(161, 159, SizeF(161f, 159f)), expected)).containsExactly(expected)
+        assertThat(WidgetSizes.from(Bundle(), expected)).containsExactly(expected)
+    }
+
+    @Test
+    fun `original resizable provider keeps exact small sizes`() {
+        assertThat(WidgetSizes.from(options(320, 150, SizeF(161f, 159f))))
+            .containsExactly(WidgetSize(161f, 159f))
+    }
+
+    @Test
+    fun `invalid exact sizes fall back to valid legacy dimensions`() {
+        assertThat(WidgetSizes.from(options(320, 150, SizeF(0f, 0f))))
+            .containsExactly(WidgetSize(320f, 150f))
     }
 
     private companion object {

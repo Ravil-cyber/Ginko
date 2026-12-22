@@ -413,7 +413,12 @@ class EditorViewModel(
         val widgets =
             reported.mapNotNull { (id, sizes) ->
                 WidgetSizes.onScreen(sizes, configuration)?.let { onScreen ->
-                    PlacedWidget(id, records[id]?.templateId, if (turned) onScreen.turned else onScreen.upright)
+                    PlacedWidget(
+                        id,
+                        records[id]?.templateId,
+                        if (turned) onScreen.turned else onScreen.upright,
+                        WidgetSizes.fixedCells(application, id),
+                    )
                 }
             }
         val found = PreviewSizes.of(grid, turned, widgets, templateId, widgetId)
@@ -427,8 +432,8 @@ class EditorViewModel(
         val changed = before?.let { mine.keys.firstOrNull { id -> !sameSizes(before[id], mine.getValue(id)) } }
         changed
             ?.let { id -> widgets.firstOrNull { it.id == id } }
-            ?.let { grid.cells(it.size) }
-            ?.let { savedState[KEY_SIZE] = intArrayOf(it.columns, it.rows) }
+            ?.let { it.cells(grid) }
+            ?.let { (columns, rows) -> savedState[KEY_SIZE] = intArrayOf(columns, rows) }
         val wanted = savedState.get<IntArray>(KEY_SIZE)?.takeIf { it.size == 2 }
         val shown = wanted?.let { (columns, rows) -> found.firstOrNull { it.columns == columns && it.rows == rows } }
         if (shown == null) savedState.remove<IntArray>(KEY_SIZE)

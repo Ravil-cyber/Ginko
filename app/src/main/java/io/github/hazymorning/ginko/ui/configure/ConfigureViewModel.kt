@@ -40,8 +40,7 @@ class ConfigureViewModel(private val application: Application, private val widge
     /** The widget's size, which the previews show. */
     val size: WidgetSize =
         application.resources.configuration.let { configuration ->
-            val options = AppWidgetManager.getInstance(application).getAppWidgetOptions(widgetId)
-            WidgetSizes.shown(WidgetSizes.from(options), configuration)
+            WidgetSizes.shown(WidgetSizes.forWidget(application, widgetId), configuration)
                 ?: WidgetSizes.newWidget(WidgetSizes.grid(application), configuration)
         }
 

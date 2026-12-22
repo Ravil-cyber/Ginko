@@ -1,7 +1,6 @@
 package io.github.hazymorning.ginko.ui.templates
 
 import android.app.Application
-import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -59,7 +58,6 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
 
     val state: StateFlow<TemplateListState?> =
         combine(graph.templates.templates, graph.widgets.all) { templates, records ->
-            val manager = AppWidgetManager.getInstance(application)
             val configuration = application.resources.configuration
             val placed = WidgetProvider.placedWidgetIds(application).toSet()
             val widgetsByTemplate =
@@ -74,7 +72,7 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
                     val size =
                         widgetIds
                             .mapNotNull {
-                                WidgetSizes.shown(WidgetSizes.from(manager.getAppWidgetOptions(it)), configuration)
+                                WidgetSizes.shown(WidgetSizes.forWidget(application, it), configuration)
                             }
                             .minByOrNull { it.widthDp * it.heightDp }
                     TemplateItem(info, widgetIds.size, size ?: newWidget, graph.templates.newerBuiltIn(info))

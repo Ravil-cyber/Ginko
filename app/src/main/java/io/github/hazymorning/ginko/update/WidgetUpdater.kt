@@ -362,7 +362,7 @@ class WidgetUpdater(
     }
 
     private fun sizes(widgetId: Int): List<WidgetSize> =
-        WidgetSizes.from(manager.getAppWidgetOptions(widgetId)).ifEmpty { listOfNotNull(defaultSize(widgetId)) }
+        WidgetSizes.forWidget(context, widgetId).ifEmpty { listOfNotNull(defaultSize(widgetId)) }
 
     /** For launchers that report no size yet: the size a new widget gets. */
     private fun defaultSize(widgetId: Int): WidgetSize? {

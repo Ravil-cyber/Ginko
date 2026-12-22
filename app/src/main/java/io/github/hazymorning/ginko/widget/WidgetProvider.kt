@@ -12,12 +12,14 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-class WidgetProvider : AppWidgetProvider() {
+open class WidgetProvider : AppWidgetProvider() {
     companion object {
-        fun placedWidgetIds(context: Context): List<Int> = AppWidgetManager
-            .getInstance(context)
-            .getAppWidgetIds(ComponentName(context, WidgetProvider::class.java))
-            .toList()
+        fun placedWidgetIds(context: Context): List<Int> {
+            val manager = AppWidgetManager.getInstance(context)
+            return listOf(WidgetProvider::class.java, WideWidgetProvider::class.java, LargeWidgetProvider::class.java)
+                .flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
+                .distinct()
+        }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -30,8 +32,11 @@ class WidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        // All widgets: a new size can refine the grid that tiles follow.
-        RenderWorker.enqueue(context, placedWidgetIds(context).plus(appWidgetId).distinct().toIntArray(), force = false)
+        // Rebuild the resized widget even if a launcher reports the same size after it changes.
+        RenderWorker.enqueue(context, intArrayOf(appWidgetId), force = true)
+        // Other widgets can use the new size to refine their grid.
+        val others = placedWidgetIds(context).filterNot { it == appWidgetId }
+        if (others.isNotEmpty()) RenderWorker.enqueue(context, others.toIntArray(), force = false)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -51,6 +56,11 @@ class WidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+/** Separate picker entries avoid resizing a 2 × 2 bitmap on launchers that misreport resize options. */
+class WideWidgetProvider : WidgetProvider()
+
+class LargeWidgetProvider : WidgetProvider()
 
 fun BroadcastReceiver.launchAsync(scope: CoroutineScope, block: suspend () -> Unit) {
     val pending = goAsync()

@@ -31,7 +31,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".hyperos.debug"
         }
         // Unsigned: release.yml signs it where no Gradle plugin sees the key.
         release {

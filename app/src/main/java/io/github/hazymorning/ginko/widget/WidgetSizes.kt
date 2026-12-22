@@ -10,22 +10,53 @@ import io.github.hazymorning.ginko.render.LauncherGrid
 import io.github.hazymorning.ginko.render.WidgetSize
 
 object WidgetSizes {
-    fun from(options: Bundle): List<WidgetSize> {
-        val exact =
+    fun from(options: Bundle, expected: WidgetSize? = null): List<WidgetSize> {
+        fun valid(sizes: List<WidgetSize>): List<WidgetSize> = sizes.filter {
+            it.widthDp.isFinite() && it.heightDp.isFinite() && it.widthDp >= 1f && it.heightDp >= 1f
+        }.distinct()
+
+        val exact = valid(
             BundleCompat
                 .getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
                 .orEmpty()
-                .map { WidgetSize(it.width, it.height) }
-        val sizes =
-            exact.ifEmpty {
-                // Portrait is min width × max height, landscape the opposite.
-                val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
-                val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat()
-                val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
-                val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
-                listOf(WidgetSize(minWidth, maxHeight), WidgetSize(maxWidth, minHeight))
-            }
-        return sizes.filter { it.widthDp >= 1f && it.heightDp >= 1f }.distinct()
+                .map { WidgetSize(it.width, it.height) },
+        )
+        // Portrait is min width × max height, landscape the opposite.
+        val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat()
+        val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
+        val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+        val legacy = valid(listOf(WidgetSize(minWidth, maxHeight), WidgetSize(maxWidth, minHeight)))
+        if (expected == null) return exact.ifEmpty { legacy }
+
+        // Fixed-size providers may be given a stale 2 × 2 size. Prefer plausible launcher geometry, then
+        // the legacy fields, and only finally estimate the requested size. Do not apply this to the resizable widget.
+        fun plausible(sizes: List<WidgetSize>) = sizes.filter {
+            it.widthDp >= expected.widthDp * 0.68f && it.heightDp >= expected.heightDp * 0.68f
+        }
+        return plausible(exact).ifEmpty { plausible(legacy) }.ifEmpty { listOf(expected) }
+    }
+
+    /** The same size resolution is used by rendering, configuration and previews. */
+    fun forWidget(context: Context, widgetId: Int): List<WidgetSize> {
+        val manager = AppWidgetManager.getInstance(context)
+        val info = manager.getAppWidgetInfo(widgetId) ?: return emptyList()
+        val configuration = context.resources.configuration
+        val expected = fixedCells(info.provider.className)?.let { (columns, rows) ->
+            val screenWidth = configuration.smallestScreenWidthDp.toFloat().takeIf { it >= 240f }
+                ?: LauncherGrid.PHONE_WIDTH
+            LauncherGrid(screenWidthDp = screenWidth).size(columns, rows, turned(configuration))
+        }
+        return from(manager.getAppWidgetOptions(widgetId), expected)
+    }
+
+    fun fixedCells(context: Context, widgetId: Int): Pair<Int, Int>? =
+        AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider?.className?.let(::fixedCells)
+
+    private fun fixedCells(provider: String): Pair<Int, Int>? = when (provider) {
+        WideWidgetProvider::class.java.name -> 4 to 2
+        LargeWidgetProvider::class.java.name -> 4 to 4
+        else -> null
     }
 
     /** Cells a new widget spans, as widget_info.xml asks of the launcher. */
@@ -36,8 +67,7 @@ object WidgetSizes {
 
     /** Sizes the launcher reports for each placed widget. */
     fun placed(context: Context): Map<Int, List<WidgetSize>> {
-        val manager = AppWidgetManager.getInstance(context)
-        return WidgetProvider.placedWidgetIds(context).associateWith { from(manager.getAppWidgetOptions(it)) }
+        return WidgetProvider.placedWidgetIds(context).associateWith { forWidget(context, it) }
     }
 
     fun grid(context: Context, placed: Map<Int, List<WidgetSize>> = placed(context)): LauncherGrid =

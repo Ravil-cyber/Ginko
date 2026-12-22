@@ -22,7 +22,14 @@ data class PreviewSize(val size: WidgetSize, val columns: Int, val rows: Int, va
 }
 
 /** A widget on the home screen, with its template if it has one. */
-data class PlacedWidget(val id: Int, val templateId: String?, val size: WidgetSize)
+data class PlacedWidget(
+    val id: Int,
+    val templateId: String?,
+    val size: WidgetSize,
+    val fixedCells: Pair<Int, Int>? = null,
+) {
+    fun cells(grid: LauncherGrid): Pair<Int, Int> = fixedCells ?: grid.cells(size).let { it.columns to it.rows }
+}
 
 object PreviewSizes {
     /** Cells of the sizes always offered. */
@@ -40,8 +47,8 @@ object PreviewSizes {
         widgetId: Int,
     ): List<PreviewSize> {
         fun placed(widget: PlacedWidget, kind: PreviewSize.Kind): PreviewSize {
-            val cells = grid.cells(widget.size)
-            return PreviewSize(widget.size, cells.columns, cells.rows, kind)
+            val (columns, rows) = widget.cells(grid)
+            return PreviewSize(widget.size, columns, rows, kind)
         }
 
         fun common(cells: Pair<Int, Int>, kind: PreviewSize.Kind): PreviewSize =

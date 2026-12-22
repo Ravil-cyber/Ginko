@@ -70,6 +70,15 @@ class PreviewSizesTest {
     }
 
     @Test
+    fun `fixed wide provider retains declared cells even if grid estimate differs`() {
+        val widget = PlacedWidget(1, "t", WidgetSize(260f, 150f), fixedCells = 4 to 2)
+        val sizes = PreviewSizes.of(grid, false, listOf(widget), templateId = "t", widgetId = 1)
+        val chosen = PreviewSizes.default(sizes, openedForWidget = true)
+        assertThat(chosen.columns to chosen.rows).isEqualTo(4 to 2)
+        assertThat(chosen.size).isEqualTo(widget.size)
+    }
+
+    @Test
     fun `a turned home screen offers its own sizes`() {
         val measured =
             LauncherGrid.measure(
