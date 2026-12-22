@@ -86,9 +86,11 @@ data class LauncherGrid(
         private fun typical(screenWidthDp: Float, phoneColumns: Int = 4): Axes {
             val columns = if (screenWidthDp >= LARGE_SCREEN) 6 else phoneColumns
             val pitch = (screenWidthDp - EDGES) / columns
+            // Horizontal column count does not establish the launcher's vertical pitch.
+            val verticalPitch = (screenWidthDp - EDGES) / if (screenWidthDp >= LARGE_SCREEN) 6 else 4
             return Axes(
                 x = GridAxis(pitch * CELL_WIDTH / PITCH, pitch * (PITCH - CELL_WIDTH) / PITCH),
-                y = GridAxis(pitch * CELL_HEIGHT / PITCH, pitch * (PITCH - CELL_HEIGHT) / PITCH),
+                y = GridAxis(verticalPitch * CELL_HEIGHT / PITCH, verticalPitch * (PITCH - CELL_HEIGHT) / PITCH),
             )
         }
 
