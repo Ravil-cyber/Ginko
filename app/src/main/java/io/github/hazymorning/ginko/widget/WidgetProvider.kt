@@ -16,7 +16,7 @@ open class WidgetProvider : AppWidgetProvider() {
     companion object {
         fun placedWidgetIds(context: Context): List<Int> {
             val manager = AppWidgetManager.getInstance(context)
-            return listOf(WidgetProvider::class.java, WideWidgetProvider::class.java, LargeWidgetProvider::class.java)
+            return WidgetProviderCatalog.providers
                 .flatMap { manager.getAppWidgetIds(ComponentName(context, it)).toList() }
                 .distinct()
         }
@@ -61,6 +61,20 @@ open class WidgetProvider : AppWidgetProvider() {
 class WideWidgetProvider : WidgetProvider()
 
 class LargeWidgetProvider : WidgetProvider()
+
+class Widget1x1Provider : WidgetProvider()
+
+class Widget2x1Provider : WidgetProvider()
+
+class Widget3x2Provider : WidgetProvider()
+
+class Widget4x1Provider : WidgetProvider()
+
+class Widget5x1Provider : WidgetProvider()
+
+class Widget5x2Provider : WidgetProvider()
+
+class Widget5x4Provider : WidgetProvider()
 
 fun BroadcastReceiver.launchAsync(scope: CoroutineScope, block: suspend () -> Unit) {
     val pending = goAsync()
