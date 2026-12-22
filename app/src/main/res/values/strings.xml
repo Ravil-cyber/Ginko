@@ -5,6 +5,13 @@
     <!-- Widget -->
     <string name="widget_name_wide" translatable="false">Ginko 4×2</string>
     <string name="widget_name_large" translatable="false">Ginko 4×4</string>
+    <string name="widget_name_1x1" translatable="false">Ginko 1×1</string>
+    <string name="widget_name_2x1" translatable="false">Ginko 2×1</string>
+    <string name="widget_name_3x2" translatable="false">Ginko 3×2</string>
+    <string name="widget_name_4x1" translatable="false">Ginko 4×1</string>
+    <string name="widget_name_5x1" translatable="false">Ginko 5×1</string>
+    <string name="widget_name_5x2" translatable="false">Ginko 5×2</string>
+    <string name="widget_name_5x4" translatable="false">Ginko 5×4</string>
     <string name="widget_description">A widget made from your own HTML template</string>
     <string name="widget_preview_time" translatable="false">09:41</string>
     <string name="widget_preview_date">Friday, December 4</string>
