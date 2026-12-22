@@ -28,6 +28,7 @@ data class LauncherGrid(
     val portrait: Orientation = Orientation(),
     val landscape: Orientation = Orientation(),
     val screenWidthDp: Float = PHONE_WIDTH,
+    val phoneColumns: Int = 4,
 ) {
     data class Orientation(val x: GridAxis? = null, val y: GridAxis? = null) {
         fun mismatch(size: WidgetSize): Float = off(x, size.widthDp) + off(y, size.heightDp)
@@ -36,7 +37,7 @@ data class LauncherGrid(
             if (axis == null) UNMEASURED else abs(axis.length(axis.cells(length)) - length)
     }
 
-    private val typical = typical(screenWidthDp)
+    private val typical = typical(screenWidthDp, phoneColumns)
 
     /** Whether the widgets showed the grid of the home screen turned sideways. */
     val knowsLandscape: Boolean get() = landscape.x != null && landscape.y != null
@@ -53,7 +54,13 @@ data class LauncherGrid(
         val orientation = if (landscape) this.landscape else portrait
         val x = orientation.x ?: typical.x
         val y = orientation.y ?: typical.y
-        return WidgetSize(x.length(columns), y.length(rows))
+        // A five-column preview must not extrapolate a four-column phone grid beyond the screen.
+        val width = if (columns == 5 && screenWidthDp < LARGE_SCREEN && x.length(columns) > screenWidthDp) {
+            typical(screenWidthDp, 5).x.length(columns)
+        } else {
+            x.length(columns)
+        }
+        return WidgetSize(width, y.length(rows))
     }
 
     companion object {
@@ -76,8 +83,8 @@ data class LauncherGrid(
         private class Axes(val x: GridAxis, val y: GridAxis)
 
         /** Launchers share a screen's width out among four columns, six from 600 dp. */
-        private fun typical(screenWidthDp: Float): Axes {
-            val columns = if (screenWidthDp >= LARGE_SCREEN) 6 else 4
+        private fun typical(screenWidthDp: Float, phoneColumns: Int = 4): Axes {
+            val columns = if (screenWidthDp >= LARGE_SCREEN) 6 else phoneColumns
             val pitch = (screenWidthDp - EDGES) / columns
             return Axes(
                 x = GridAxis(pitch * CELL_WIDTH / PITCH, pitch * (PITCH - CELL_WIDTH) / PITCH),
@@ -85,10 +92,14 @@ data class LauncherGrid(
             )
         }
 
-        fun measure(widgets: List<List<WidgetSize>>, screenWidthDp: Float = PHONE_WIDTH): LauncherGrid {
+        fun measure(
+            widgets: List<List<WidgetSize>>,
+            screenWidthDp: Float = PHONE_WIDTH,
+            phoneColumns: Int = 4,
+        ): LauncherGrid {
             // Narrowest size is portrait, widest is landscape.
             val aspect = { size: WidgetSize -> size.widthDp / size.heightDp }
-            val typical = typical(screenWidthDp)
+            val typical = typical(screenWidthDp, phoneColumns)
             val portrait = orientation(widgets.mapNotNull { sizes -> sizes.minByOrNull(aspect) }, typical)
             val turned = widgets.filter { it.size > 1 }.map { sizes -> sizes.minBy(aspect) to sizes.maxBy(aspect) }
             // A widget spans the same cells in both orientations.
@@ -97,7 +108,7 @@ data class LauncherGrid(
                     x = withSpans(turned.map { (upright, wide) -> upright.widthDp to wide.widthDp }, portrait.x),
                     y = withSpans(turned.map { (upright, wide) -> upright.heightDp to wide.heightDp }, portrait.y),
                 )
-            return LauncherGrid(portrait, landscape, screenWidthDp)
+            return LauncherGrid(portrait, landscape, screenWidthDp, phoneColumns)
         }
 
         private fun orientation(sizes: List<WidgetSize>, typical: Axes): Orientation {
