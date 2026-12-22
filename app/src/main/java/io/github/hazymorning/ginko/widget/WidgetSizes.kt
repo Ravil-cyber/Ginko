@@ -6,11 +6,12 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.util.SizeF
 import androidx.core.os.BundleCompat
+import io.github.hazymorning.ginko.render.GridAxis
 import io.github.hazymorning.ginko.render.LauncherGrid
 import io.github.hazymorning.ginko.render.WidgetSize
 
 object WidgetSizes {
-    fun from(options: Bundle, expected: WidgetSize? = null): List<WidgetSize> {
+    fun from(options: Bundle, expected: WidgetSize? = null, allowEstimate: Boolean = true): List<WidgetSize> {
         fun valid(sizes: List<WidgetSize>): List<WidgetSize> = sizes.filter {
             it.widthDp.isFinite() && it.heightDp.isFinite() && it.widthDp >= 1f && it.heightDp >= 1f
         }.distinct()
@@ -32,13 +33,16 @@ object WidgetSizes {
         // Fixed-size providers may be given a stale 2 × 2 size. Prefer plausible launcher geometry, then
         // the legacy fields, and only finally estimate the requested size. Do not apply this to the resizable widget.
         fun plausible(sizes: List<WidgetSize>) = sizes.filter {
-            it.widthDp >= expected.widthDp * 0.68f && it.heightDp >= expected.heightDp * 0.68f
+            it.widthDp >= expected.widthDp * 0.68f && it.heightDp >= expected.heightDp * 0.68f &&
+                it.widthDp <= expected.widthDp * 1.5f && it.heightDp <= expected.heightDp * 1.5f
         }
-        return plausible(exact).ifEmpty { plausible(legacy) }.ifEmpty { listOf(expected) }
+        return plausible(exact).ifEmpty { plausible(legacy) }.ifEmpty {
+            if (allowEstimate) listOf(expected) else emptyList()
+        }
     }
 
     /** The same size resolution is used by rendering, configuration and previews. */
-    fun forWidget(context: Context, widgetId: Int): List<WidgetSize> {
+    fun forWidget(context: Context, widgetId: Int, allowEstimate: Boolean = true): List<WidgetSize> {
         val manager = AppWidgetManager.getInstance(context)
         val info = manager.getAppWidgetInfo(widgetId) ?: return emptyList()
         val configuration = context.resources.configuration
@@ -48,7 +52,7 @@ object WidgetSizes {
             LauncherGrid(screenWidthDp = screenWidth, phoneColumns = maxOf(4, columns))
                 .size(columns, rows, turned(configuration))
         }
-        return from(manager.getAppWidgetOptions(widgetId), expected)
+        return from(manager.getAppWidgetOptions(widgetId), expected, allowEstimate)
     }
 
     fun fixedCells(context: Context, widgetId: Int): Pair<Int, Int>? =
@@ -67,12 +71,33 @@ object WidgetSizes {
         return WidgetProvider.placedWidgetIds(context).associateWith { forWidget(context, it) }
     }
 
-    fun grid(context: Context, placed: Map<Int, List<WidgetSize>> = placed(context)): LauncherGrid =
-        grid(
-            placed.values,
-            context.resources.configuration,
-            phoneColumns = if (placed.keys.any { fixedCells(context, it)?.first == 5 }) 5 else 4,
+    fun grid(context: Context, placed: Map<Int, List<WidgetSize>> = placed(context)): LauncherGrid {
+        val configuration = context.resources.configuration
+        val spans = placed.keys.associateWith { fixedCells(context, it) }
+        val phoneColumns = if (spans.values.any { it?.first == 5 }) 5 else 4
+        val measured = placed.keys.associateWith { forWidget(context, it, allowEstimate = false) }
+        val inferred = grid(measured.values, configuration, phoneColumns)
+        // Known fixed spans resolve ambiguity in the generic grid inference.
+        // Restrict this correction to phone portrait; retain upstream tablet/orientation logic.
+        if (configuration.smallestScreenWidthDp >= LARGE_SCREEN_DP) return inferred
+        val known = measured.mapNotNull { (id, sizes) ->
+            val span = spans[id] ?: return@mapNotNull null
+            val size = onScreen(sizes, configuration)?.upright ?: return@mapNotNull null
+            span to size
+        }
+        val fallback = LauncherGrid(screenWidthDp = inferred.screenWidthDp, phoneColumns = phoneColumns)
+        val unit = fallback.size(1, 1)
+        val two = fallback.size(2, 2)
+        val x = LauncherGrid.calibrateAxis(
+            known.map { (span, size) -> span.first to size.widthDp },
+            GridAxis(unit.widthDp, two.widthDp - 2 * unit.widthDp),
         )
+        val y = LauncherGrid.calibrateAxis(
+            known.map { (span, size) -> span.second to size.heightDp },
+            GridAxis(unit.heightDp, two.heightDp - 2 * unit.heightDp),
+        )
+        return inferred.copy(portrait = LauncherGrid.Orientation(x ?: inferred.portrait.x, y ?: inferred.portrait.y))
+    }
 
     /** Grid of the screen in use, from the sizes the widgets have there. */
     fun grid(
