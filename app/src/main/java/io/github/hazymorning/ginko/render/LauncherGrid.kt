@@ -113,6 +113,27 @@ data class LauncherGrid(
             return LauncherGrid(portrait, landscape, screenWidthDp, phoneColumns)
         }
 
+        /** Calibrate only from actual launcher dimensions with known cell counts. */
+        fun calibrateAxis(samples: List<Pair<Int, Float>>, fallback: GridAxis): GridAxis? {
+            val valid = samples.filter { (span, length) -> span in 1..MAX_CELLS && length.isFinite() && length > 0f }
+            if (valid.isEmpty()) return null
+            val (short, small) = valid.minBy { it.first }
+            val (long, large) = valid.maxBy { it.first }
+            val axis = if (short == long) {
+                val ratio = fallback.gap / fallback.cell
+                val cell = small / (short + (short - 1) * ratio)
+                GridAxis(cell, cell * ratio)
+            } else {
+                val pitch = (large - small) / (long - short)
+                val gap = short * pitch - small
+                GridAxis(pitch - gap, gap)
+            }
+            return axis.takeIf {
+                it.cell >= 24f && it.gap >= 0f && it.gap <= it.cell &&
+                    valid.all { (span, length) -> abs(it.length(span) - length) <= TOLERANCE }
+            }
+        }
+
         private fun orientation(sizes: List<WidgetSize>, typical: Axes): Orientation {
             val widths = distinct(sizes.map { it.widthDp })
             val heights = distinct(sizes.map { it.heightDp })
