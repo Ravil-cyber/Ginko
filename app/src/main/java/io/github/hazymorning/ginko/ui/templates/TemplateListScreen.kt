@@ -79,6 +79,7 @@ import io.github.hazymorning.ginko.ui.common.FieldShape
 import io.github.hazymorning.ginko.ui.common.IconCircle
 import io.github.hazymorning.ginko.ui.common.LoaderLine
 import io.github.hazymorning.ginko.ui.common.PermissionsSheet
+import io.github.hazymorning.ginko.ui.common.PinSizeDialog
 import io.github.hazymorning.ginko.ui.common.TemplateCard
 import io.github.hazymorning.ginko.ui.common.TemplateGrid
 import io.github.hazymorning.ginko.ui.common.WallpaperScreen
@@ -166,7 +167,7 @@ fun TemplateListScreen(
                             onAction = { item, action ->
                                 val template = item.info
                                 when (action) {
-                                    CardAction.ADD_TO_HOME -> viewModel.addToHomeScreen(template)
+                                    CardAction.ADD_TO_HOME -> dialog = ListDialog.Pin(template)
                                     CardAction.RENAME -> dialog = ListDialog.Rename(template)
                                     CardAction.DUPLICATE -> viewModel.duplicate(template)
                                     CardAction.SHARE -> viewModel.share(template)
@@ -242,6 +243,16 @@ fun TemplateListScreen(
             )
         }
 
+        is ListDialog.Pin -> {
+            PinSizeDialog(
+                onConfirm = { columns, rows ->
+                    dialog = null
+                    viewModel.addToHomeScreen(current.template, columns, rows)
+                },
+                onDismiss = { dialog = null },
+            )
+        }
+
         is ListDialog.Rename -> {
             TextInputDialog(
                 title = stringResource(R.string.action_rename),
@@ -299,6 +310,8 @@ private sealed interface ListDialog {
     data object ImportChoice : ListDialog
 
     data object ImportUrl : ListDialog
+
+    data class Pin(val template: TemplateInfo) : ListDialog
 
     data class Rename(val template: TemplateInfo) : ListDialog
 

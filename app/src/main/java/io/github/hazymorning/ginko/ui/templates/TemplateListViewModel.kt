@@ -98,8 +98,8 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
         }
     }
 
-    fun addToHomeScreen(template: TemplateInfo) {
-        if (!graph.pinRequests.request(template.id)) {
+    fun addToHomeScreen(template: TemplateInfo, columns: Int, rows: Int) {
+        if (!graph.pinRequests.request(template.id, columns, rows)) {
             events.trySend(TemplateListEvent.Message(application.getString(R.string.pin_unsupported)))
         }
     }

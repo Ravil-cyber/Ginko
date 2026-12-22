@@ -255,9 +255,26 @@ class EditorViewModel(
         afterWrites { graph.revoke(templateId, setOf(permission)) }
     }
 
-    fun addToHomeScreen() {
-        if (hasChanges) save()
-        if (!graph.pinRequests.request(templateId)) events.trySend(EditorEvent.PinUnsupported)
+    fun addToHomeScreen(columns: Int, rows: Int) {
+        val source = text.text.toString()
+        viewModelScope.launch {
+            lastWrite?.join()
+            val stored = graph.templates.source(templateId)
+            if (stored == null) {
+                missing = true
+                return@launch
+            }
+            if (stored != savedSource && stored != source) {
+                conflict = PendingSave(source, false)
+                return@launch
+            }
+            if (stored != source) {
+                write(source, close = false)
+                lastWrite?.join()
+                if (graph.templates.source(templateId) != source) return@launch
+            }
+            if (!graph.pinRequests.request(templateId, columns, rows)) events.trySend(EditorEvent.PinUnsupported)
+        }
     }
 
     fun dismissWidgetError() {

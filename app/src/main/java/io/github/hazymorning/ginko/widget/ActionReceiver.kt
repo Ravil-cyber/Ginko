@@ -48,9 +48,12 @@ class ActionReceiver : BroadcastReceiver() {
                         AppWidgetManager.INVALID_APPWIDGET_ID,
                     )
                 val templateId = intent.getStringExtra(EXTRA_TEMPLATE_ID) ?: return
+                val provider = intent.getStringExtra(EXTRA_PROVIDER) ?: return
+                val requestId = intent.identifier ?: return
                 val graph = context.graph
+                graph.pinRequests.completeRequest(requestId)
                 launchAsync(graph.scope) {
-                    if (graph.pinRequests.bindPinned(placedId, templateId)) {
+                    if (graph.pinRequests.bindPinned(placedId, templateId, provider)) {
                         Toast.makeText(context, R.string.pin_done, Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -91,6 +94,7 @@ class ActionReceiver : BroadcastReceiver() {
         private const val ACTION_HOME_ASSISTANT = "io.github.hazymorning.ginko.action.HOME_ASSISTANT"
         private const val ACTION_PINNED = "io.github.hazymorning.ginko.action.PINNED"
         private const val EXTRA_TEMPLATE_ID = "templateId"
+        private const val EXTRA_PROVIDER = "provider"
         private const val EXTRA_DOMAIN = "domain"
         private const val EXTRA_SERVICE = "service"
         private const val EXTRA_ENTITY = "entity"
@@ -112,10 +116,12 @@ class ActionReceiver : BroadcastReceiver() {
                 .putExtra(EXTRA_ENTITY, action.entityId)
                 .putExtra(EXTRA_DATA, action.data.toString())
 
-        fun pinned(context: Context, templateId: String): Intent = Intent(context, ActionReceiver::class.java)
-            .setAction(ACTION_PINNED)
-            .setIdentifier(templateId)
-            .putExtra(EXTRA_TEMPLATE_ID, templateId)
+        fun pinned(context: Context, templateId: String, provider: String, requestId: String): Intent =
+            Intent(context, ActionReceiver::class.java)
+                .setAction(ACTION_PINNED)
+                .setIdentifier(requestId)
+                .putExtra(EXTRA_TEMPLATE_ID, templateId)
+                .putExtra(EXTRA_PROVIDER, provider)
 
         fun hint(context: Context, widgetId: Int, hint: Hint, detail: String?): Intent =
             Intent(context, ActionReceiver::class.java)

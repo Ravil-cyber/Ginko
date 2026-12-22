@@ -76,6 +76,7 @@ import io.github.hazymorning.ginko.template.TemplatePermissions
 import io.github.hazymorning.ginko.ui.common.AppSnackbarHost
 import io.github.hazymorning.ginko.ui.common.BackButton
 import io.github.hazymorning.ginko.ui.common.ConfirmDialog
+import io.github.hazymorning.ginko.ui.common.PinSizeDialog
 import io.github.hazymorning.ginko.ui.common.PermissionsSheet
 import io.github.hazymorning.ginko.ui.common.WallpaperScreen
 import io.github.hazymorning.ginko.ui.common.permissionText
@@ -176,6 +177,7 @@ fun EditorScreen(
     val context = LocalContext.current
     val askCalendar =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.allowRequested() }
+    var pinSizeOpen by rememberSaveable { mutableStateOf(false) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     var permissionsOpen by rememberSaveable { mutableStateOf(false) }
     var largePreview by rememberSaveable { mutableStateOf(false) }
@@ -204,7 +206,7 @@ fun EditorScreen(
                             }
                         }
                         if (canAddToHomeScreen && !viewModel.missing) {
-                            IconButton(onClick = viewModel::addToHomeScreen) {
+                            IconButton(onClick = { pinSizeOpen = true }) {
                                 Icon(
                                     painterResource(R.drawable.ic_add_to_home_screen),
                                     stringResource(R.string.template_add_to_home),
@@ -280,6 +282,17 @@ fun EditorScreen(
                 )
             }
         }
+    }
+
+    if (pinSizeOpen) {
+        PinSizeDialog(
+            initial = viewModel.size?.let { it.columns to it.rows } ?: (2 to 2),
+            onConfirm = { columns, rows ->
+                pinSizeOpen = false
+                viewModel.addToHomeScreen(columns, rows)
+            },
+            onDismiss = { pinSizeOpen = false },
+        )
     }
 
     target?.let { current ->

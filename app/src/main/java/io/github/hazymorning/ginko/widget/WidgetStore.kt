@@ -32,6 +32,16 @@ class WidgetStore(context: Context) {
     suspend fun bind(widgetId: Int, templateId: String, periodic: Boolean) =
         edit { it + (widgetId to WidgetRecord(templateId, periodic = periodic)) }
 
+    /** A late pin callback must not overwrite a template explicitly chosen during configuration. */
+    suspend fun bindIfAbsent(widgetId: Int, templateId: String, periodic: Boolean): Boolean {
+        var inserted = false
+        edit { widgets ->
+            inserted = widgetId !in widgets
+            if (inserted) widgets + (widgetId to WidgetRecord(templateId, periodic = periodic)) else widgets
+        }
+        return inserted
+    }
+
     suspend fun setPeriodic(templateId: String, periodic: Boolean) = edit { widgets ->
         widgets.mapValues { (_, record) ->
             record.takeUnless { it.templateId == templateId } ?: record.copy(periodic = periodic)

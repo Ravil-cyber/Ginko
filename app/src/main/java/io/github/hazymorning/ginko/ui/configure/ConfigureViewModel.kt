@@ -72,7 +72,7 @@ class ConfigureViewModel(private val application: Application, private val widge
         viewModelScope.launch {
             val current = graph.widgets.record(widgetId)?.templateId
             configured = current != null
-            selected = current ?: graph.pinRequests.recentRequest()
+            selected = current ?: graph.pinRequests.recentRequest(widgetId)
         }
     }
 

@@ -72,6 +72,11 @@ class WidgetViews(private val context: Context, private val intents: ActionInten
         } else {
             views.setImageViewBitmap(R.id.widget_image, checkNotNull(light ?: dark))
         }
+        // Keep the bitmap and absolute-pixel hotspots in the same top-left coordinate space.
+        // A launcher may temporarily allocate a different size while options are being delivered.
+        val bitmap = checkNotNull(light ?: dark)
+        views.setViewLayoutWidth(R.id.widget_image, bitmap.width.toFloat(), PX)
+        views.setViewLayoutHeight(R.id.widget_image, bitmap.height.toFloat(), PX)
         val hotspots = frame.hotspots
         HOTSPOT_IDS.forEachIndexed { slot, viewId ->
             val hotspot = hotspots.getOrNull(slot)

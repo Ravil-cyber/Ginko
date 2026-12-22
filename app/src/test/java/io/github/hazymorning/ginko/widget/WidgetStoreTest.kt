@@ -17,6 +17,14 @@ class WidgetStoreTest {
     private val widgets = ApplicationProvider.getApplicationContext<Application>().graph.widgets
 
     @Test
+    fun `a late pin callback cannot overwrite a configured widget`() = runBlocking {
+        assertThat(widgets.bindIfAbsent(42, "clock", periodic = true)).isTrue()
+        widgets.bind(42, "weather", periodic = false)
+        assertThat(widgets.bindIfAbsent(42, "clock", periodic = true)).isFalse()
+        assertThat(widgets.record(42)).isEqualTo(WidgetRecord("weather"))
+    }
+
+    @Test
     fun `a restore keeps every template when new ids repeat old ones`() = runBlocking {
         widgets.bind(7, "clock", periodic = true)
         widgets.bind(8, "weather", periodic = false)
