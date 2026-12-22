@@ -136,6 +136,22 @@ class WidgetSizesTest {
             .containsExactly(WidgetSize(320f, 150f))
     }
 
+
+    @Test
+    fun `estimated dimensions are excluded from calibration`() {
+        val expected = WidgetSize(356f, 159f)
+        assertThat(WidgetSizes.from(Bundle(), expected, allowEstimate = false)).isEmpty()
+        assertThat(WidgetSizes.from(options(161, 159, SizeF(161f, 159f)), expected, allowEstimate = false)).isEmpty()
+        assertThat(WidgetSizes.from(options(350, 159, SizeF(350f, 159f)), expected, allowEstimate = false))
+            .containsExactly(WidgetSize(350f, 159f))
+    }
+
+    @Test
+    fun `small fixed widget rejects stale oversized options`() {
+        val expected = WidgetSize(66f, 64f)
+        assertThat(WidgetSizes.from(options(161, 159, SizeF(161f, 159f)), expected)).containsExactly(expected)
+    }
+
     private companion object {
         const val ANDROID = "http://schemas.android.com/apk/res/android"
     }
