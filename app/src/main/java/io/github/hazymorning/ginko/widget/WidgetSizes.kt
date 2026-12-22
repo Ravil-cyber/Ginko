@@ -53,11 +53,7 @@ object WidgetSizes {
     fun fixedCells(context: Context, widgetId: Int): Pair<Int, Int>? =
         AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider?.className?.let(::fixedCells)
 
-    private fun fixedCells(provider: String): Pair<Int, Int>? = when (provider) {
-        WideWidgetProvider::class.java.name -> 4 to 2
-        LargeWidgetProvider::class.java.name -> 4 to 4
-        else -> null
-    }
+    private fun fixedCells(provider: String): Pair<Int, Int>? = WidgetProviderCatalog.fixedCells(provider)
 
     /** Cells a new widget spans, as widget_info.xml asks of the launcher. */
     const val NEW_COLUMNS = 2
