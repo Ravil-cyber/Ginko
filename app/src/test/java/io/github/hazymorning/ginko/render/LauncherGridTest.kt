@@ -78,4 +78,24 @@ class LauncherGridTest {
         assertThat(tablet.widthDp).isWithin(0.01f).of(88.93f)
         assertThat(tablet.heightDp).isWithin(0.01f).of(86.23f)
     }
+
+    @Test
+    fun `five column fallback fits phone width without changing legacy four column defaults`() {
+        for (width in listOf(320f, 360f, 412f, 480f)) {
+            val legacy = LauncherGrid(screenWidthDp = width)
+            val five = LauncherGrid(screenWidthDp = width, phoneColumns = 5)
+            assertThat(legacy.size(5, 2).widthDp).isLessThan(width)
+            assertThat(five.size(5, 2).widthDp).isLessThan(width)
+            assertThat(five.size(4, 2).widthDp).isLessThan(five.size(5, 2).widthDp)
+            assertThat(five.size(5, 1).widthDp).isEqualTo(five.size(5, 4).widthDp)
+        }
+        assertThat(LauncherGrid().size(2, 2)).isEqualTo(WidgetSize(161f, 159f))
+    }
+
+    @Test
+    fun `five column hint is retained without measurements`() {
+        val grid = LauncherGrid.measure(emptyList(), 412f, phoneColumns = 5)
+        assertThat(grid.phoneColumns).isEqualTo(5)
+        assertThat(grid.cells(grid.size(5, 2)).columns).isEqualTo(5)
+    }
 }
