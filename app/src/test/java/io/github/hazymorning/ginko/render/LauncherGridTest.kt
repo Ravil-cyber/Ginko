@@ -98,4 +98,17 @@ class LauncherGridTest {
         assertThat(grid.phoneColumns).isEqualTo(5)
         assertThat(grid.cells(grid.size(5, 2)).columns).isEqualTo(5)
     }
+
+    @Test
+    fun `known spans calibrate five columns without guessing their count`() {
+        val axis = LauncherGrid.calibrateAxis(listOf(1 to 56f, 3 to 208f, 5 to 360f), GridAxis(66f, 29f))
+        assertThat(axis).isEqualTo(GridAxis(56f, 20f))
+        assertThat(axis!!.length(5)).isEqualTo(360f)
+    }
+
+    @Test
+    fun `inconsistent spans cannot calibrate the grid`() {
+        assertThat(LauncherGrid.calibrateAxis(listOf(2 to 150f, 5 to 150f), GridAxis(66f, 29f))).isNull()
+        assertThat(LauncherGrid.calibrateAxis(emptyList(), GridAxis(66f, 29f))).isNull()
+    }
 }
