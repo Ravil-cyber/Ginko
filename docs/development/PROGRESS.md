@@ -1,3 +1,6 @@
 # Progress
 2026-12-22 — G01.01 started. Baseline 8c61ce0abf09fbe50f2b58b8a7f4706847aff87f confirmed via GitHub.
 Reviewed manifest, Gradle, WidgetSizes, WidgetProvider, LauncherGrid, PreviewSizes, TemplateListViewModel, HyperOS and widget format documentation (partial audit). Existing fixed 4×2/4×4 and resizable 2×2 share placement/render pathways. Preview common sizes omit 3×2 and 5-column sizes. Grid fallback assumes four phone columns; five-cell extrapolation can exceed screen. Pin shortcut targets old provider per baseline docs. Existing storage uses DataStore and template APIs; deeper source audit of storage/render/pinning remains open. SDK 37.2/JDK 21 required. Previous 16 tests reported by owner, not rerun. No physical Xiaomi acceptance. No new local build or tests yet. Next: G01.02 shared registry and preview tests; continue G01.01 source audit alongside. Do not start G02 until G01 gate.
+
+G01.01: nine development documents committed; source audit remains partial.
+G01.02: shared WidgetSizeRegistry and unit test committed. Registry deliberately not wired to preview until five-column geometry is safe. Tests written, not run. Next: audit remaining renderer/storage/pin paths; add providers and five-column geometry with tests, then wire registry into preview and pinning. G01 remains open.
