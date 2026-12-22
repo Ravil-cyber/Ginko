@@ -4,3 +4,5 @@ Reviewed manifest, Gradle, WidgetSizes, WidgetProvider, LauncherGrid, PreviewSiz
 
 G01.01: nine development documents committed; source audit remains partial.
 G01.02: shared WidgetSizeRegistry and unit test committed. Registry deliberately not wired to preview until five-column geometry is safe. Tests written, not run. Next: audit remaining renderer/storage/pin paths; add providers and five-column geometry with tests, then wire registry into preview and pinning. G01 remains open.
+
+G01.03: seven new fixed picker providers registered (1×1, 2×1, 3×2, 4×1, 5×1, 5×2, 5×4); existing three component identities retained. Shared catalog drives placement enumeration and fixed span lookup. Static remote source check: 10/10 manifest/XML/catalog mappings match. Added catalog unit tests (not executed). Five-column fallback still uses old four-column grid, so G01.04 is mandatory before APK checkpoint. New minimum dimensions are estimates, not physical launcher measurements. Next: G01.04 measured/estimated grid correction; complete pending audit. No local build or device test.
