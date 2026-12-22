@@ -52,7 +52,12 @@ object WidgetSizes {
             LauncherGrid(screenWidthDp = screenWidth, phoneColumns = maxOf(4, columns))
                 .size(columns, rows, turned(configuration))
         }
-        return from(manager.getAppWidgetOptions(widgetId), expected, allowEstimate)
+        val reported = from(manager.getAppWidgetOptions(widgetId), expected, allowEstimate = false)
+        if (reported.isNotEmpty() || !allowEstimate || expected == null) return reported
+        val (columns, rows) = checkNotNull(fixedCells(info.provider.className))
+        val ids = (WidgetProvider.placedWidgetIds(context).toList() + widgetId).distinct()
+        val measured = ids.associateWith { forWidget(context, it, allowEstimate = false) }
+        return listOf(grid(context, measured).size(columns, rows, turned(configuration)))
     }
 
     fun fixedCells(context: Context, widgetId: Int): Pair<Int, Int>? =
@@ -71,7 +76,11 @@ object WidgetSizes {
         return WidgetProvider.placedWidgetIds(context).associateWith { forWidget(context, it) }
     }
 
-    fun grid(context: Context, placed: Map<Int, List<WidgetSize>> = placed(context)): LauncherGrid {
+    fun grid(
+        context: Context,
+        placed: Map<Int, List<WidgetSize>> = WidgetProvider.placedWidgetIds(context)
+            .associateWith { forWidget(context, it, allowEstimate = false) },
+    ): LauncherGrid {
         val configuration = context.resources.configuration
         val spans = placed.keys.associateWith { fixedCells(context, it) }
         val phoneColumns = if (spans.values.any { it?.first == 5 }) 5 else 4
