@@ -2,6 +2,7 @@ package io.github.hazymorning.ginko.ui.editor
 
 import io.github.hazymorning.ginko.render.LauncherGrid
 import io.github.hazymorning.ginko.render.WidgetSize
+import io.github.hazymorning.ginko.widget.WidgetSizeRegistry
 import io.github.hazymorning.ginko.widget.WidgetSizes
 
 /** A size the editor shows the template at, [columns] × [rows] cells of the home screen. */
@@ -33,7 +34,7 @@ data class PlacedWidget(
 
 object PreviewSizes {
     /** Cells of the sizes always offered. */
-    private val COMMON = listOf(1 to 1, 2 to 1, 2 to 2, 4 to 1, 4 to 2, 4 to 4)
+    private val COMMON = WidgetSizeRegistry.supported
 
     /**
      * Sizes for the template [templateId], opened for the widget [widgetId]: the widgets on the home screen and common
