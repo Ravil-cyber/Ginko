@@ -47,6 +47,7 @@ data class TemplateItem(
     val widgetCount: Int,
     val previewSize: WidgetSize,
     val newer: BuiltInTemplate? = null,
+    val previewSpan: Pair<Int, Int>? = null,
 )
 
 data class TemplateListState(val items: List<TemplateItem>, val hasWidgets: Boolean)
@@ -71,11 +72,19 @@ class TemplateListViewModel(private val application: Application) : ViewModel() 
                     // As in the editor: the smallest of the template's widgets, where text is cut off first.
                     val size =
                         widgetIds
-                            .mapNotNull {
-                                WidgetSizes.shown(WidgetSizes.forWidget(application, it), configuration)
+                            .mapNotNull { id ->
+                                WidgetSizes.shown(WidgetSizes.forWidget(application, id), configuration)?.let { size ->
+                                    size to WidgetSizes.fixedCells(application, id)
+                                }
                             }
-                            .minByOrNull { it.widthDp * it.heightDp }
-                    TemplateItem(info, widgetIds.size, size ?: newWidget, graph.templates.newerBuiltIn(info))
+                            .minByOrNull { it.first.widthDp * it.first.heightDp }
+                    TemplateItem(
+                        info,
+                        widgetIds.size,
+                        size?.first ?: newWidget,
+                        graph.templates.newerBuiltIn(info),
+                        size?.second,
+                    )
                 }
             TemplateListState(items, hasWidgets = widgetsByTemplate.isNotEmpty())
         }.flowOn(Dispatchers.Default)

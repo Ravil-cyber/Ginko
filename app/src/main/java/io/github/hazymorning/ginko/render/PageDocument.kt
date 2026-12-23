@@ -28,9 +28,11 @@ object PageDocument {
         inspect: Boolean = false,
         data: WidgetData = WidgetData.NONE,
         homeAssistant: Boolean = false,
+        gridCells: GridCells? = null,
     ): String {
         val source = PageGuard.markup(template.removePrefix(BYTE_ORDER_MARK))
-        val head = headBlock(device, size, dark, async, cssVariables, token, permissions, inspect, data, homeAssistant)
+        val head =
+            headBlock(device, size, dark, async, cssVariables, token, permissions, inspect, data, homeAssistant, gridCells)
         val doctype = leadingDoctype.find(source)
         return if (doctype == null) {
             "<!DOCTYPE html>$head$source"
@@ -50,6 +52,7 @@ object PageDocument {
         inspect: Boolean,
         data: WidgetData,
         homeAssistant: Boolean,
+        gridCells: GridCells?,
     ): String {
         val variables = cssVariables.entries.joinToString(";") { (name, value) -> "$name:$value" }
         val config =
@@ -73,7 +76,7 @@ object PageDocument {
                         put("dark", dark)
                         put("width", size.widthDp)
                         put("height", size.heightDp)
-                        put("grid", gridJson(device.grid.cells(size)))
+                        put("grid", gridJson(gridCells ?: device.grid.cells(size)))
                         put("location", data.location)
                         put("weather", data.weather)
                         put("events", data.events)

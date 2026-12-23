@@ -137,4 +137,22 @@ class PageDocumentTest {
         assertThat(document).contains("securitypolicyviolation")
         assertThat(document).contains("getComputedStyle(body).borderRadius")
     }
+
+    @Test
+    fun `explicit grid metadata overrides ambiguous device inference`() {
+        val grid = LauncherGrid()
+        val size = grid.size(5, 2)
+        val document = PageDocument.compose(
+            "<p>x</p>",
+            device.copy(grid = grid),
+            size,
+            false,
+            false,
+            emptyMap(),
+            1,
+            gridCells = grid.cells(size, 5 to 2),
+        )
+        assertThat(document).contains(""""grid":{"columns":5,"rows":2,""")
+        assertThat(document).contains("Object.freeze(widget.grid);")
+    }
 }

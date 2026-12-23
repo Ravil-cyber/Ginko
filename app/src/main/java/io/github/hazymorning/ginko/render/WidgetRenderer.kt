@@ -68,6 +68,7 @@ class WidgetRenderer(
         inspect = request.inspect,
         data = request.data,
         homeAssistant = request.homeAssistant,
+        gridCells = request.gridCells,
     )
 
     private suspend fun renderOnMain(request: RenderRequest, token: Long, html: String): RenderResult {

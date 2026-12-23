@@ -8,6 +8,8 @@ From the branch checkout in Android Studio, use JDK 21 and install Android SDK p
 
     gradlew.bat spotlessCheck lintDebug testDebugUnitTest assembleDebug
 
+For a single Windows checkpoint, run `scripts\G01_BUILD_CHECK.bat` from a clean checkout of the working branch. It records the exact revision, Gradle output, build status and APK SHA-256 in the ignored local `build/g01-check/<commit>/` directory. It never changes branches, installs the APK, publishes artifacts or dispatches CI. A failure leaves a log rather than reporting a successful build.
+
 The debug APK is in `app/build/outputs/apk/debug/`. Its application ID is `io.github.hazymorning.ginko.hyperos.debug` and the default label is Ginko HyperOS, so it can be installed alongside official Ginko. Keep the original application and its templates; this test app has separate data. Export/import your templates when needed. The official update/signature checks have not been weakened; the fork should be updated by rebuilding this branch, not by installing the upstream APK over it.
 
 ## Xiaomi 17T manual acceptance (G01)

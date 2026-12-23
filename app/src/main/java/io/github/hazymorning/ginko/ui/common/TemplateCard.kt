@@ -56,9 +56,10 @@ fun TemplateCard(
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
     selected: Boolean? = null,
+    previewSpan: Pair<Int, Int>? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
-    val preview by rememberTemplatePreview(template, previewSize)
+    val preview by rememberTemplatePreview(template, previewSize, previewSpan)
     GalleryCard(
         title = template.name,
         supportingText = supportingText,

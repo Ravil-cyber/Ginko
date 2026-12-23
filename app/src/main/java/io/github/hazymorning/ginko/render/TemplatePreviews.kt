@@ -12,9 +12,12 @@ import io.github.hazymorning.ginko.sources.WidgetDataSource
 import io.github.hazymorning.ginko.template.TemplateFeatures
 import io.github.hazymorning.ginko.template.TemplatePermissions
 import io.github.hazymorning.ginko.template.TemplateRepository
+import io.github.hazymorning.ginko.widget.WidgetSizes
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed interface TemplatePreview {
     data class Image(val bitmap: Bitmap, val sample: Boolean = false) : TemplatePreview
@@ -42,15 +45,25 @@ class TemplatePreviews(
                 (value as? TemplatePreview.Image)?.bitmap?.allocationByteCount ?: 1
         }
 
-    suspend fun preview(templateId: String, size: WidgetSize, dark: Boolean): TemplatePreview? = try {
-        render(templateId, size, dark)
+    suspend fun preview(
+        templateId: String,
+        size: WidgetSize,
+        dark: Boolean,
+        span: Pair<Int, Int>? = null,
+    ): TemplatePreview? = try {
+        render(templateId, size, dark, span)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (unexpected: RuntimeException) {
         TemplatePreview.Failed(context.getString(R.string.widget_fault, unexpected.toString()))
     }
 
-    private suspend fun render(templateId: String, size: WidgetSize, dark: Boolean): TemplatePreview? {
+    private suspend fun render(
+        templateId: String,
+        size: WidgetSize,
+        dark: Boolean,
+        span: Pair<Int, Int>?,
+    ): TemplatePreview? {
         templatesPrepared.await()
         val info = templates.info(templateId) ?: return null
         val source = templates.source(templateId) ?: return null
@@ -62,9 +75,15 @@ class TemplatePreviews(
         val data = filled.data
         val themedDark = dark && features.themed
         val minute = if (features.needsPeriodicUpdates) System.currentTimeMillis() / MINUTE_MILLIS else 0
+        val gridCells =
+            if (span != null || features.usesGrid) {
+                withContext(Dispatchers.IO) { WidgetSizes.grid(context).cells(size, span) }
+            } else {
+                null
+            }
         val key =
             "$templateId/${source.hashCode()}/${info.permissions.hashCode()}/" +
-                "${size.widthDp}x${size.heightDp}/$themedDark/$minute/${data.version}"
+                "${size.widthDp}x${size.heightDp}/$themedDark/$minute/${data.version}/$gridCells"
         cache.get(key)?.let { return it }
         val rendered =
             when (val result = homeAssistant.document(source, features, permissions.homeAssistant)) {
@@ -84,6 +103,7 @@ class TemplatePreviews(
                 permissions,
                 data = data,
                 homeAssistant = document.homeAssistant,
+                gridCells = gridCells,
             )
         return when (val result = renderer.render(request)) {
             is RenderResult.Success ->

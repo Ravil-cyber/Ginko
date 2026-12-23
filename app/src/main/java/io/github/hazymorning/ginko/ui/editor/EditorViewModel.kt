@@ -501,6 +501,9 @@ class EditorViewModel(
                         inspect = true,
                         data = data,
                         homeAssistant = document.homeAssistant,
+                        gridCells = withContext(Dispatchers.IO) {
+                            WidgetSizes.grid(application).cells(inputs.size, inputs.columns to inputs.rows)
+                        },
                     ),
                 )
             lastBlocked = result.blocked

@@ -173,6 +173,14 @@ class WidgetUpdater(
         val sizes = sizes(widgetId)
         // The widget was removed while this update waited.
         if (sizes.isEmpty()) return
+        val span = WidgetSizes.fixedCells(context, widgetId)
+        val gridCells =
+            if (features.usesGrid || span != null) {
+                val grid = WidgetSizes.grid(context)
+                sizes.map { grid.cells(it, span) }
+            } else {
+                null
+            }
         val night = isNight()
         val bothThemes = features.themed && !(features.needsPeriodicUpdates && LiveUpdateService.running)
         val inputs =
@@ -187,11 +195,13 @@ class WidgetUpdater(
                 webView = webViewVersion(),
                 data = data.version,
                 homeAssistant = document.homeAssistant,
-                grid = gridOf(features, sizes),
+                grid = gridCells?.joinToString().orEmpty(),
             )
         val previous = shown[widgetId]?.hash ?: record.renderedHash.takeUnless { widgetId in unsaved }
         if (!force && inputs.hash == previous) return
-        when (val rendered = frameRenderer.render(document, sizes, features, night, bothThemes, permissions, data)) {
+        when (val rendered =
+            frameRenderer.render(document, sizes, features, night, bothThemes, permissions, data, gridCells)
+        ) {
             is FrameRenderer.Result.Rendered -> {
                 // Restore or reconfiguration may have changed the binding while WebView was drawing.
                 if (widgets.record(widgetId)?.templateId != info.id) return
@@ -367,12 +377,6 @@ class WidgetUpdater(
 
     private fun themeKey(night: Boolean?): String = night?.let { "night=$it;" }.orEmpty() +
         SystemColors.cssVariables(context, dark = false) + SystemColors.cssVariables(context, dark = true)
-
-    private fun gridOf(features: TemplateFeatures, sizes: List<WidgetSize>): String {
-        if (!features.usesGrid) return ""
-        val grid = WidgetSizes.grid(context)
-        return sizes.joinToString { "${grid.cells(it)}" }
-    }
 
     private fun sizes(widgetId: Int): List<WidgetSize> =
         WidgetSizes.forWidget(context, widgetId).ifEmpty { listOfNotNull(defaultSize(widgetId)) }

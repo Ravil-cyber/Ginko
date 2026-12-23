@@ -22,6 +22,7 @@ data class RenderRequest(
     val inspect: Boolean = false,
     val data: WidgetData = WidgetData.NONE,
     val homeAssistant: Boolean = false,
+    val gridCells: GridCells? = null,
 )
 
 sealed interface RenderResult {

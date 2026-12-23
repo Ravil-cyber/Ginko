@@ -5,6 +5,7 @@ import android.hardware.display.DisplayManager
 import android.view.Display
 import io.github.hazymorning.ginko.R
 import io.github.hazymorning.ginko.ha.HaDocument
+import io.github.hazymorning.ginko.render.GridCells
 import io.github.hazymorning.ginko.render.PageMessage
 import io.github.hazymorning.ginko.render.PixelMapping
 import io.github.hazymorning.ginko.render.RenderError
@@ -35,8 +36,9 @@ class FrameRenderer(private val context: Context, private val renderer: WidgetRe
         bothThemes: Boolean,
         permissions: RenderPermissions,
         data: WidgetData,
+        gridCells: List<GridCells>? = null,
     ): Result {
-        fun request(size: WidgetSize, dark: Boolean) = RenderRequest(
+        fun request(size: WidgetSize, dark: Boolean, index: Int) = RenderRequest(
             document.html,
             size,
             dark,
@@ -44,6 +46,7 @@ class FrameRenderer(private val context: Context, private val renderer: WidgetRe
             permissions,
             data = data,
             homeAssistant = document.homeAssistant,
+            gridCells = gridCells?.get(index),
         )
         val density = context.resources.displayMetrics.density
         val imageBytes =
@@ -59,7 +62,7 @@ class FrameRenderer(private val context: Context, private val renderer: WidgetRe
         val frames =
             plans.map { plan ->
                 val size = sizes[plan.sizeIndex]
-                val current = renderer.render(request(size, currentDark))
+                val current = renderer.render(request(size, currentDark, plan.sizeIndex))
                 blocked += current.blocked
                 if (current !is RenderResult.Success) {
                     return Result.Failed(
@@ -68,7 +71,7 @@ class FrameRenderer(private val context: Context, private val renderer: WidgetRe
                 }
                 val other =
                     if (plan.withOtherTheme) {
-                        when (val result = renderer.render(request(size, !currentDark))) {
+                        when (val result = renderer.render(request(size, !currentDark, plan.sizeIndex))) {
                             is RenderResult.Success -> result.bitmap
                             is RenderResult.Failure -> return Result.Failed(errorMessage(result))
                         }

@@ -31,12 +31,16 @@ import io.github.hazymorning.ginko.render.WidgetSize
 import io.github.hazymorning.ginko.template.TemplateInfo
 
 @Composable
-fun rememberTemplatePreview(template: TemplateInfo, size: WidgetSize): State<TemplatePreview?> {
+fun rememberTemplatePreview(
+    template: TemplateInfo,
+    size: WidgetSize,
+    span: Pair<Int, Int>? = null,
+): State<TemplatePreview?> {
     val previews = LocalContext.current.graph.previews
     val dark = isSystemInDarkTheme()
-    val keys = arrayOf(template.id, template.updatedAt, template.permissions, size, dark)
+    val keys = arrayOf(template.id, template.updatedAt, template.permissions, size, dark, span)
     return produceState<TemplatePreview?>(null, *keys) {
-        value = previews.preview(template.id, size, dark)
+        value = previews.preview(template.id, size, dark, span)
     }
 }
 

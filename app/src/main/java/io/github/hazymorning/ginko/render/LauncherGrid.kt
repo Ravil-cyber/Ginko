@@ -42,11 +42,24 @@ data class LauncherGrid(
     /** Whether the widgets showed the grid of the home screen turned sideways. */
     val knowsLandscape: Boolean get() = landscape.x != null && landscape.y != null
 
-    fun cells(size: WidgetSize): GridCells {
+    fun cells(size: WidgetSize, span: Pair<Int, Int>? = null): GridCells {
         val orientation = if (landscape.mismatch(size) < portrait.mismatch(size)) landscape else portrait
         val x = orientation.x ?: estimate(size.widthDp, typical.x)
         val y = orientation.y ?: estimate(size.heightDp, typical.y)
-        return GridCells(x.cells(size.widthDp), y.cells(size.heightDp), x.cell, y.cell, x.gap, y.gap)
+        if (span == null) return GridCells(x.cells(size.widthDp), y.cells(size.heightDp), x.cell, y.cell, x.gap, y.gap)
+        val (columns, rows) = span
+        require(columns > 0 && rows > 0)
+        // A declared span is authoritative even when two different launcher grids have similar dp widths.
+        // Scale both cell and gap together so their sum exactly covers the rendered viewport.
+        val fittedX = forSpan(size.widthDp, columns, x)
+        val fittedY = forSpan(size.heightDp, rows, y)
+        return GridCells(columns, rows, fittedX.cell, fittedY.cell, fittedX.gap, fittedY.gap)
+    }
+
+    private fun forSpan(length: Float, count: Int, axis: GridAxis): GridAxis {
+        val ratio = axis.gap / axis.cell
+        val cell = length / (count + (count - 1) * ratio)
+        return GridAxis(cell, cell * ratio)
     }
 
     /** Size of a widget [columns] × [rows] cells big. */

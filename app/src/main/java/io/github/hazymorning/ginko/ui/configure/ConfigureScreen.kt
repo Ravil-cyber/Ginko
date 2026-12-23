@@ -105,6 +105,7 @@ fun ConfigureScreen(
                     TemplateCard(
                         template = template,
                         previewSize = viewModel.size,
+                        previewSpan = viewModel.previewSpan,
                         supportingText = null,
                         selected = template.id == viewModel.selected,
                         onClick = { viewModel.select(template.id) },

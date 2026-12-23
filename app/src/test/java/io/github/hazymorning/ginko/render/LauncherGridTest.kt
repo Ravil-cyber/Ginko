@@ -111,4 +111,28 @@ class LauncherGridTest {
         assertThat(LauncherGrid.calibrateAxis(listOf(2 to 150f, 5 to 150f), GridAxis(66f, 29f))).isNull()
         assertThat(LauncherGrid.calibrateAxis(emptyList(), GridAxis(66f, 29f))).isNull()
     }
+
+    @Test
+    fun `five column preview has five columns even on a four column fallback`() {
+        val grid = LauncherGrid()
+        for (rows in listOf(1, 2, 4)) {
+            val size = grid.size(5, rows)
+            val cells = grid.cells(size, 5 to rows)
+            assertThat(cells.columns).isEqualTo(5)
+            assertThat(cells.rows).isEqualTo(rows)
+            assertThat(cells.cellWidth * 5 + cells.gapX * 4).isWithin(0.01f).of(size.widthDp)
+            assertThat(cells.cellHeight * rows + cells.gapY * (rows - 1)).isWithin(0.01f).of(size.heightDp)
+        }
+        assertThat(grid.cells(grid.size(4, 2)).columns).isEqualTo(4)
+    }
+
+    @Test
+    fun `fixed span metadata fits actual measured geometry`() {
+        val grid = LauncherGrid.measure(listOf(widget(2, 2), widget(4, 2)))
+        val reported = WidgetSize(360f, 155f)
+        val cells = grid.cells(reported, 5 to 2)
+        assertThat(cells.columns to cells.rows).isEqualTo(5 to 2)
+        assertThat(cells.cellWidth * 5 + cells.gapX * 4).isWithin(0.01f).of(360f)
+        assertThat(cells.cellHeight * 2 + cells.gapY).isWithin(0.01f).of(155f)
+    }
 }

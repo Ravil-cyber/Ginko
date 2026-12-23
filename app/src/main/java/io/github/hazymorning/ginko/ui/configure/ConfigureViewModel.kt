@@ -38,6 +38,7 @@ class ConfigureViewModel(private val application: Application, private val widge
     val eventFlow = events.receiveAsFlow()
 
     /** The widget's size, which the previews show. */
+    val previewSpan = WidgetSizes.fixedCells(application, widgetId)
     val size: WidgetSize =
         application.resources.configuration.let { configuration ->
             WidgetSizes.shown(WidgetSizes.forWidget(application, widgetId), configuration)

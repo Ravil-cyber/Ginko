@@ -342,6 +342,7 @@ private fun Gallery(
             TemplateCard(
                 template = template,
                 previewSize = item.previewSize,
+                previewSpan = item.previewSpan,
                 supportingText =
                     listOfNotNull(
                         usageText(item.widgetCount),
