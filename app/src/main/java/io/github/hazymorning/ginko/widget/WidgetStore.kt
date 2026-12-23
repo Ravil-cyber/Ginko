@@ -60,11 +60,26 @@ class WidgetStore(context: Context) {
 
     suspend fun remove(widgetIds: Collection<Int>) = edit { it - widgetIds.toSet() }
 
-    /** New ids can repeat old ones, so the records move in one step, not one by one. */
-    suspend fun restore(oldIds: IntArray, newIds: IntArray) = edit { widgets ->
-        val moved =
-            oldIds.zip(newIds).mapNotNull { (old, new) -> widgets[old]?.let { new to it.copy(renderedHash = null) } }
-        widgets - oldIds.toSet() + moved
+    /**
+     * New ids can repeat old ones. Move all known records in one transaction, or keep the old
+     * catalog intact if the mapping is malformed or would overwrite an unrelated record.
+     */
+    suspend fun restore(oldIds: IntArray, newIds: IntArray): Set<Int>? {
+        if (oldIds.size != newIds.size || oldIds.isEmpty() ||
+            oldIds.any { it <= 0 } || newIds.any { it <= 0 } ||
+            oldIds.toSet().size != oldIds.size || newIds.toSet().size != newIds.size
+        ) return null
+        val old = oldIds.toSet()
+        var restored: Set<Int>? = null
+        edit { widgets ->
+            val moved = oldIds.zip(newIds).mapNotNull { (from, to) ->
+                widgets[from]?.let { to to it.copy(renderedHash = null) }
+            }
+            if (moved.any { (to, _) -> to in widgets && to !in old }) return@edit widgets
+            restored = moved.map { it.first }.toSet()
+            widgets - old + moved
+        }
+        return restored
     }
 
     private suspend fun edit(change: (Map<Int, WidgetRecord>) -> Map<Int, WidgetRecord>) {

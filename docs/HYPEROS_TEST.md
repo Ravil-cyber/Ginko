@@ -1,6 +1,6 @@
 # HyperOS test build
 
-This branch preserves the upstream resizable 2×2 provider and adds two fixed entries in the Android system widget picker: Ginko 4×2 and Ginko 4×4. The entries use shared template storage, configuration, scheduling and rendering. All provider IDs are included in placement tracking. The editor labels the fixed providers using their declared dimensions. The renderer prefers plausible sizes from Android, falls back to the legacy dimensions, and estimates the requested fixed size only when both are missing or implausibly small. The estimate is not guaranteed to match a launcher that reports incorrect geometry.
+This branch preserves the upstream resizable 2×2 provider and adds fixed picker entries for 1×1, 2×1, 3×2, 4×1, 4×2, 4×4, 5×1, 5×2 and 5×4. The same catalog powers the size selector in the template list and HTML editor. Fixed sizes are persisted by Android via stable provider identities; actual geometry is resolved separately from the host's reported dimensions and, where necessary, the estimated grid. A 5×2 span can only occupy five columns if the launcher supports them.
 
 ## Build on Windows
 
@@ -10,12 +10,29 @@ From the branch checkout in Android Studio, use JDK 21 and install Android SDK p
 
 The debug APK is in `app/build/outputs/apk/debug/`. Its application ID is `io.github.hazymorning.ginko.hyperos.debug` and the default label is Ginko HyperOS, so it can be installed alongside official Ginko. Keep the original application and its templates; this test app has separate data. Export/import your templates when needed. The official update/signature checks have not been weakened; the fork should be updated by rebuilding this branch, not by installing the upstream APK over it.
 
-## Xiaomi 17T manual acceptance
+## Xiaomi 17T manual acceptance (G01)
 
-1. Install the debug build alongside the existing app (do not uninstall the latter). In the system Android widget picker, find the three entries: base Ginko 2×2, Ginko 4×2, Ginko 4×4.
-2. Place all three using the picker, not the in-app pin shortcut (which remains the upstream 2×2). Select a template in each. Verify Weather renders the hourly graph on 4×2 and the taller forecast on 4×4; the 2×2 should keep the compact layout. Verify a custom transparent clock does not have flattened numerals.
-3. Reopen the editor for each widget: declared fixed size must be retained, and a save must update the correct widget. For the flexible 2×2, resize on the home screen and check that it is redrawn using the new size if the launcher supplies it.
-4. Test local time, battery, optional weather and calendar permissions, and all tap areas. Reboot and check the three widgets update again. Delete only the test widget and check the remaining ones continue updating.
-5. If a fixed widget still stretches, use a temporary HTML template with a 40×40 CSS-pixel square and `widget.width`/ `widget.height` text; save screenshots of the editor and installed widget. Do not consider the HyperOS defect resolved until the physical-device check passes.
+Record the branch commit, APK build/signature identity, HyperOS version, Android version, launcher version, desktop grid and display scaling. Use the five-column desktop grid for 5×2 acceptance. Do not uninstall the existing app, reset its data, or change its permissions just to complete a test.
 
-No GitHub Actions run is required. Build/test results must refer to this exact branch revision.
+| Check | Expected result | Result |
+| --- | --- | --- |
+| System picker, all 10 spans | Each entry requests its declared span; 2×2 remains resizable | Not run |
+| 5×1, 5×2, 5×4 | Five columns on five-column grid; 5×2 fills width without overflow | Not run |
+| App add, all 10 spans | Selected provider and template; launcher confirmation required | Not run |
+| Cancel and unsupported pin | No phantom installed binding; manual picker remains available | Not run |
+| Editor and home screen | Same content geometry; square stays square; tap targets remain aligned | Not run |
+| Legacy 2×2, 4×2, 4×4 templates | Existing bindings keep provider and template | Not run |
+| Resize flexible 2×2 | Fresh frame fits updated reported size | Not run |
+| Process restart | Remove Ginko from recents, reopen editor; bindings and sizes remain | Not run |
+| Reboot | Unlock, wait for work scheduling; all installed variants update without reconfiguration | Not run |
+| Upgrade in place | Build with same app ID and signing key; templates and bindings remain | Not run |
+| Backup restore (separate test device/profile) | Changed system IDs retain the right templates and provider spans; render cache regenerates | Not run |
+| Delete one test instance | Other widgets, even on same template, continue updating | Not run |
+
+For manual picker and pin tests record the requested span, observed launcher span, template name and screenshot. Test the clock and weather templates plus at least one transparent custom HTML template. For tap mapping use separate action areas and verify each one individually. If geometry is incorrect, use a temporary HTML template with a 40×40 CSS-pixel square and `widget.width` / `widget.height` text; capture matching editor and real-widget screenshots. Measure the actual content area, not the launcher's grid including gutters.
+
+For reboot, distinguish normal process recreation from a deliberate Android force-stop (which can prevent broadcasts/jobs until the app is opened). Do not treat WorkManager's 15-minute minimum or HyperOS restrictions as proof that minute-by-minute updates are available in the background. Record any launcher or battery restriction separately, and check that clock, weather and other periodic templates resume as permitted.
+
+For restoration, do not overwrite real personal data: use a disposable test profile and synthetic templates. Test at least one original provider and one 5×2 provider with different templates. If a restore ID collision is rejected, retain the catalog and collect the warning for investigation rather than clearing data. Old bitmap snapshots without template ownership are disposable and may be discarded; saved templates are not.
+
+No GitHub Actions run is required. Build/test results must refer to this exact branch revision. G01 remains open until local build/tests and physical Xiaomi acceptance are recorded.

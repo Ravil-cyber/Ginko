@@ -92,6 +92,15 @@ class WidgetUpdater(
 
     fun placedWidgetIds(): List<Int> = WidgetProvider.placedWidgetIds(context)
 
+    /** The launcher may reuse IDs during restore; discard any process-local rendering state. */
+    fun forget(widgetIds: Collection<Int>) {
+        widgetIds.forEach {
+            shown.remove(it)
+            failures.remove(it)
+            unsaved.remove(it)
+        }
+    }
+
     suspend fun update(widgetIds: Collection<Int>, force: Boolean, tick: Boolean = false, urgent: Boolean = force) =
         coroutineScope {
             widgetIds
@@ -184,6 +193,8 @@ class WidgetUpdater(
         if (!force && inputs.hash == previous) return
         when (val rendered = frameRenderer.render(document, sizes, features, night, bothThemes, permissions, data)) {
             is FrameRenderer.Result.Rendered -> {
+                // Restore or reconfiguration may have changed the binding while WebView was drawing.
+                if (widgets.record(widgetId)?.templateId != info.id) return
                 val unpermitted = rendered.blocked - info.permissions
                 val errorTap = if (unpermitted.isEmpty()) null else permissionTap(widgetId, info.id)
                 val pushed = pushFrames(widgetId, rendered.frames, night, tapContext(info), errorTap)
@@ -191,7 +202,7 @@ class WidgetUpdater(
                     showError(widgetId, info, context.getString(R.string.render_error_too_large))
                 } else {
                     failures.remove(widgetId)
-                    remember(widgetId, inputs, pushed, features)
+                    remember(widgetId, info.id, inputs, pushed, features)
                     if (record.periodic != features.needsPeriodicUpdates) scheduler.reconcile()
                 }
             }
@@ -203,6 +214,7 @@ class WidgetUpdater(
     /** Persists time-only changes at most every [STORE_INTERVAL_MILLIS]. */
     private suspend fun remember(
         widgetId: Int,
+        templateId: String,
         inputs: RenderInputs,
         frames: List<WidgetFrame>,
         features: TemplateFeatures,
@@ -211,7 +223,7 @@ class WidgetUpdater(
         val now = SystemClock.elapsedRealtime()
         val last = shown[widgetId]
         if (last == null || last.storedKey != storedKey || now - last.storedAt >= STORE_INTERVAL_MILLIS) {
-            snapshots.save(widgetId, frames)
+            snapshots.save(widgetId, templateId, frames)
             widgets.rendered(widgetId, inputs.hash, features.needsPeriodicUpdates)
             shown[widgetId] = Shown(inputs.hash, storedKey, now, storedHashCurrent = true)
         } else {
@@ -298,10 +310,11 @@ class WidgetUpdater(
         kind: String = message,
         homeAssistant: Boolean = false,
     ) {
+        if (widgets.record(widgetId)?.templateId != info.id) return
         val last = failures[widgetId]
         val repeated = last?.kind == kind
         // A repeat leaves frames as they are, but fits a message again to the widget and the font size as they are now.
-        val frames = if (repeated) null else snapshots.load(widgetId)
+        val frames = if (repeated) null else snapshots.load(widgetId, info.id)
         val asMessage = if (repeated) last.asMessage else frames == null
         val count = if (repeated) last.count + 1 else 1
         failures[widgetId] = Failure(kind, SystemClock.elapsedRealtime(), count, homeAssistant, asMessage)
